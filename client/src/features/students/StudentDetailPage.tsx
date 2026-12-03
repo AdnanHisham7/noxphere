@@ -98,6 +98,7 @@ import { academyApi } from "../../store/api/academyApi";
 import { useListPlayerMutation } from "../../store/api/transferApi";
 import { useUploadImageMutation } from "../../store/api/uploadApi";
 import { PlayerAiPromptModal } from "./PlayerAiPromptModal";
+import { PlayerFeesTab } from "./components/PlayerFeesTab";
 import { computeMajorAndSubmetricSkills } from "./skillMetricsHelper";
 
 const getRatingColor = (r: number) =>
@@ -161,19 +162,20 @@ const StudentDetailPage: React.FC = () => {
     | "overview"
     | "attendance"
     | "performance"
+    | "fees"
     | "info"
     | null;
   const [activeTab, setActiveTab] = useState<
-    "overview" | "attendance" | "performance" | "info"
+    "overview" | "attendance" | "performance" | "fees" | "info"
   >(
-    queryTab && ["overview", "attendance", "performance", "info"].includes(queryTab)
+    queryTab && ["overview", "attendance", "performance", "fees", "info"].includes(queryTab)
       ? queryTab
       : "overview",
   );
 
   useEffect(() => {
     const t = searchParams.get("tab") as any;
-    if (t && ["overview", "attendance", "performance", "info"].includes(t)) {
+    if (t && ["overview", "attendance", "performance", "fees", "info"].includes(t)) {
       setActiveTab(t);
     }
   }, [searchParams]);
@@ -267,6 +269,14 @@ const StudentDetailPage: React.FC = () => {
     user?.role === "manager" ||
     user?.role === "operational_manager" ||
     user?.role === "super_admin";
+  const canManageFinance =
+    user?.role === "super_admin" ||
+    user?.role === "manager" ||
+    user?.role === "operational_manager" ||
+    !!user?.permissions?.canManageFinance;
+  const canViewFeesReadOnly =
+    !canManageFinance &&
+    (user?.role === "coach" || !!user?.permissions?.canViewReports);
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
   const academyId = useCurrentAcademyId();
   const { data: academyData } = academyApi.useGetAcademyByIdQuery(
@@ -363,7 +373,7 @@ const StudentDetailPage: React.FC = () => {
     }
   };
 
-  const tabs = ["overview", "attendance", "performance", "info"] as const;
+  const tabs = ["overview", "attendance", "performance", "fees", "info"] as const;
 
   const performances = card?.performances ?? [];
   const attendance = card?.attendance ?? [];
@@ -2682,6 +2692,19 @@ const StudentDetailPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Fees tab */}
+      {activeTab === "fees" && (
+        <PlayerFeesTab
+          studentId={student.id}
+          studentName={`${student.firstName} ${student.lastName}`.trim()}
+          franchiseId={student.franchiseId}
+          academyName={academyData?.name}
+          branchName={franchise?.name}
+          canManageFinance={canManageFinance}
+          canViewReadOnly={canViewFeesReadOnly}
+        />
       )}
 
       {/* Info tab */}

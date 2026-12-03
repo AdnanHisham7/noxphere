@@ -8,12 +8,15 @@ export class AdminFeesController {
 
   create = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { studentId, franchiseId, feeType, totalAmount, discount, promoCode, installments, notes } = req.body;
+      const { studentId, franchiseId, feeType, feeTitle, feeCategory, totalAmount, discount, promoCode, installments, notes } = req.body;
       if (!studentId || !franchiseId || !feeType || !totalAmount || !Array.isArray(installments)) {
         throw new BadRequestError("studentId, franchiseId, feeType, totalAmount and installments[] are required");
       }
+      if (feeType !== "one_time" && feeType !== "installment") {
+        throw new BadRequestError("feeType must be either 'one_time' or 'installment'");
+      }
       const fee = await this.feesUseCases.createFee(
-        { studentId, franchiseId, feeType, totalAmount, discount, promoCode, installments, notes },
+        { studentId, franchiseId, feeType, feeTitle, feeCategory, totalAmount, discount, promoCode, installments, notes },
         req.user!.sub,
       );
       ResponseHandler.created(res, fee, "Fee plan created");
@@ -47,10 +50,13 @@ export class AdminFeesController {
 
   updateFee = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { feeType, totalAmount, discount, notes, installments } = req.body;
+      const { feeType, feeTitle, feeCategory, totalAmount, discount, notes, installments } = req.body;
+      if (feeType && feeType !== "one_time" && feeType !== "installment") {
+        throw new BadRequestError("feeType must be either 'one_time' or 'installment'");
+      }
       const fee = await this.feesUseCases.updateFee(
         req.params.id,
-        { feeType, totalAmount, discount, notes, installments },
+        { feeType, feeTitle, feeCategory, totalAmount, discount, notes, installments },
         req.user!.sub,
       );
       ResponseHandler.success(res, fee, "Fee schedule updated");

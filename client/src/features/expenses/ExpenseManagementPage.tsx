@@ -7,6 +7,7 @@ import { useCurrentFranchiseId } from "../../hooks/useCurrentFranchiseId";
 import { useGetFranchisesQuery } from "../../store/api/franchiseApi";
 import { useGetAcademyByIdQuery } from "../../store/api/academyApi";
 import { useCurrency } from "../../hooks/useCurrency";
+import { formatPlanTypeLabel } from "../../utils/feeHelpers";
 import {
   useListExpensesQuery,
   useListStocksQuery,
@@ -1729,8 +1730,11 @@ export const ExpenseManagementPage: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="font-bold text-slate-900 dark:text-white text-sm block">{f.studentName}</span>
-                          <span className="text-[11px] text-slate-500 capitalize">
-                            {f.feeType.replace("_", " ")} • Installment #{f.installmentNumber}
+                          <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block">
+                            {f.itemLabel || f.feeTitle || formatPlanTypeLabel(f.feeType)}
+                          </span>
+                          <span className="text-[10px] text-slate-500">
+                            {f.feeCategory || formatPlanTypeLabel(f.feeType)}
                           </span>
                         </div>
                         <span className="text-base font-extrabold text-field-500 tabular-nums shrink-0">
@@ -1752,8 +1756,8 @@ export const ExpenseManagementPage: React.FC = () => {
                       <tr>
                         <th className="px-4 py-2.5">Date Paid</th>
                         <th className="px-4 py-2.5">Student Name</th>
+                        <th className="px-4 py-2.5">Fee Title</th>
                         <th className="px-4 py-2.5">Fee Type</th>
-                        <th className="px-4 py-2.5">Installment</th>
                         <th className="px-4 py-2.5 text-right">Amount Paid</th>
                         <th className="px-4 py-2.5">Payment Method</th>
                         <th className="px-4 py-2.5">Transaction ID</th>
@@ -1766,8 +1770,12 @@ export const ExpenseManagementPage: React.FC = () => {
                             {format(new Date(f.paidAt), "dd MMM yyyy")}
                           </td>
                           <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-white">{f.studentName}</td>
-                          <td className="px-4 py-2.5 text-slate-500 capitalize">{f.feeType.replace("_", " ")}</td>
-                          <td className="px-4 py-2.5 text-slate-500">Installment #{f.installmentNumber}</td>
+                          <td className="px-4 py-2.5 font-medium text-slate-700 dark:text-slate-300">
+                            {f.itemLabel || f.feeTitle || formatPlanTypeLabel(f.feeType)}
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-500">
+                            {f.feeCategory || formatPlanTypeLabel(f.feeType)}
+                          </td>
                           <td className="px-4 py-2.5 text-right font-extrabold text-field-500 tabular-nums">
                             {formatMoney(f.amount)}
                           </td>

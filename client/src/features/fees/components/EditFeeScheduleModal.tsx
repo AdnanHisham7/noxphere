@@ -4,6 +4,7 @@ import { Trash2, Plus, Calendar, AlertCircle, AlertTriangle } from "lucide-react
 import { toast } from "react-hot-toast";
 import { Modal, Button, Input, Select } from "../../../components/ui";
 import { formatCurrency } from "../../../utils/currency";
+import { PRESET_FEE_CATEGORIES, isPresetFeeCategory } from "../../../utils/feeHelpers";
 import type { AdminFeeRecord, UpdateFeeBody } from "../../../store/api/adminFeesApi";
 
 export interface EditFeeScheduleModalProps {
@@ -23,10 +24,18 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
   onDelete,
   isLoading,
 }) => {
-  const [feeType, setFeeType] = useState<"one_time" | "installment" | "early_bird">(
-    (fee.feeType as any) || "one_time",
+  const [feeType, setFeeType] = useState<"one_time" | "installment">(
+    fee.feeType === "installment" ? "installment" : "one_time",
   );
-  const [discount, setDiscount] = useState<string>(String(fee.totalAmount - fee.finalAmount || 0));
+  const [feeTitle, setFeeTitle] = useState<string>(fee.feeTitle || "");
+  const initialCat = fee.feeCategory || "Training Fee";
+  const [selectedPresetCategory, setSelectedPresetCategory] = useState<string>(
+    isPresetFeeCategory(initialCat) ? initialCat : "__custom__",
+  );
+  const [customCategory, setCustomCategory] = useState<string>(
+    isPresetFeeCategory(initialCat) ? "" : initialCat,
+  );
+  const [discount, setDiscount] = useState<string>(String(fee.discount ?? Math.max(0, fee.totalAmount - fee.finalAmount) ?? 0));
   const [notes, setNotes] = useState<string>(fee.notes || "");
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
@@ -35,6 +44,7 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
   const [installments, setInstallments] = useState(
     fee.installments.map((inst) => ({
       installmentNumber: inst.installmentNumber,
+      title: inst.title || "",
       amount: String(inst.amount),
       paidAmount: inst.paidAmount || 0,
       dueDate: inst.dueDate ? new Date(inst.dueDate).toISOString().split("T")[0] : "",
@@ -51,6 +61,7 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
       ...prev,
       {
         installmentNumber: nextNum,
+        title: "",
         amount: "",
         paidAmount: 0,
         dueDate: "",
@@ -61,7 +72,7 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
   const removeInstallment = (idx: number) => {
     const inst = installments[idx];
     if (inst.paidAmount > 0) {
-      toast.error(`Milestone #${inst.installmentNumber} has recorded payments of ${currencySymbol}${inst.paidAmount} and cannot be removed.`);
+      toast.error(`${inst.title || `Entry #${inst.installmentNumber}`} has recorded payments of ${currencySymbol}${inst.paidAmount} and cannot be removed.`);
       return;
     }
     setInstallments((prev) => prev.filter((_, i) => i !== idx));
@@ -69,7 +80,7 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
 
   const updateInstallment = (
     idx: number,
-    field: "amount" | "dueDate",
+    field: "title" | "amount" | "dueDate",
     value: string,
   ) => {
     setInstallments((prev) =>
@@ -85,23 +96,38 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
       return;
     }
 
+    if (!feeTitle.trim()) {
+      toast.error("Please enter a fee title.");
+      return;
+    }
+
+    const effectiveCategory =
+      selectedPresetCategory === "__custom__"
+        ? customCategory.trim()
+        : selectedPresetCategory;
+    if (!effectiveCategory) {
+      toast.error("Please select or enter a fee type.");
+      return;
+    }
+
     if (installments.length === 0) {
-      toast.error("Please add at least one installment milestone.");
+      toast.error("Please add at least one payment due entry.");
       return;
     }
 
     for (const inst of installments) {
       const amt = parseFloat(inst.amount);
+      const label = inst.title.trim() || feeTitle.trim();
       if (!amt || amt <= 0) {
-        toast.error(`Please provide a valid amount for Milestone #${inst.installmentNumber}`);
+        toast.error(`Please provide a valid amount for ${label}`);
         return;
       }
       if (amt < inst.paidAmount) {
-        toast.error(`Milestone #${inst.installmentNumber} amount cannot be less than already collected amount (${currencySymbol}${inst.paidAmount})`);
+        toast.error(`${label} amount cannot be less than already collected amount (${currencySymbol}${inst.paidAmount})`);
         return;
       }
       if (!inst.dueDate) {
-        toast.error(`Please set a due date for Milestone #${inst.installmentNumber}`);
+        toast.error(`Please set a due date for ${label}`);
         return;
       }
     }
@@ -112,11 +138,14 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
     try {
       await onUpdate(fee._id, {
         feeType,
+        feeTitle: feeTitle.trim(),
+        feeCategory: effectiveCategory,
         totalAmount: totalAmt + disc,
         discount: disc,
         notes,
         installments: installments.map((i, idx) => ({
           installmentNumber: idx + 1,
+          title: feeType === "installment" ? (i.title.trim() || undefined) : undefined,
           amount: parseFloat(i.amount),
           dueDate: i.dueDate,
         })),
@@ -181,18 +210,64 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
 
         {/* Plan Settings */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Fee Title"
+            value={feeTitle}
+            onChange={(e) => setFeeTitle(e.target.value)}
+            placeholder="e.g. Annual Training Fee"
+            required
+          />
+
           <Select
-            label="Plan Type"
-            value={feeType}
-            onChange={(e) => setFeeType(e.target.value as any)}
+            label="Fee Type"
+            value={selectedPresetCategory}
+            onChange={(e) => setSelectedPresetCategory(e.target.value)}
           >
-            <option value="one_time">One Time</option>
-            <option value="installment">Installment Milestone</option>
-            <option value="early_bird">Early Bird</option>
+            {PRESET_FEE_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+            <option value="__custom__">Custom Fee Type...</option>
+          </Select>
+        </div>
+
+        {selectedPresetCategory === "__custom__" && (
+          <Input
+            label="Custom Fee Type"
+            value={customCategory}
+            onChange={(e) => setCustomCategory(e.target.value)}
+            placeholder="e.g. Tournament Fee, Summer Camp"
+            required
+          />
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Select
+            label="Payment Mode"
+            value={feeType}
+            onChange={(e) => {
+              const next = e.target.value as "one_time" | "installment";
+              setFeeType(next);
+              if (next === "one_time" && installments.length > 1) {
+                const first = installments[0];
+                setInstallments([
+                  {
+                    ...first,
+                    amount: String(
+                      installments.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0),
+                    ),
+                  },
+                ]);
+              }
+            }}
+          >
+            <option value="one_time">One-time</option>
+            <option value="installment">Installment Plan</option>
           </Select>
 
           <Input
-            label={`Discount / Promo (${currencySymbol})`}
+            label={`Discount (${currencySymbol}, optional)`}
             type="number"
             min="0"
             value={discount}
@@ -201,33 +276,43 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
           />
         </div>
 
-        {/* Installment Milestone Rows */}
+        {/* Installment / Payment Rows */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Installment Milestones &amp; Due Dates
+              {feeType === "one_time" ? "Amount & Due Date" : "Installment Schedule & Due Dates"}
             </span>
-            <button
-              type="button"
-              onClick={addInstallment}
-              className="text-xs font-semibold text-volt-500 hover:text-volt-400 flex items-center gap-1 transition-colors"
-            >
-              <Plus size={13} />
-              <span>Add Milestone</span>
-            </button>
+            {feeType === "installment" && (
+              <button
+                type="button"
+                onClick={addInstallment}
+                className="text-xs font-semibold text-volt-500 hover:text-volt-400 flex items-center gap-1 transition-colors"
+              >
+                <Plus size={13} />
+                <span>Add Payment</span>
+              </button>
+            )}
           </div>
 
           <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
             {installments.map((inst, idx) => (
               <div
                 key={idx}
-                className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-pitch-800 border border-slate-200 dark:border-white/5 text-xs"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-pitch-800 border border-slate-200 dark:border-white/5 text-xs"
               >
-                <span className="font-mono font-bold text-slate-400 w-6 shrink-0">
-                  #{idx + 1}
-                </span>
+                {feeType === "installment" && (
+                  <div className="flex-1 min-w-[120px]">
+                    <input
+                      type="text"
+                      placeholder={`Label (optional)`}
+                      value={inst.title}
+                      onChange={(e) => updateInstallment(idx, "title", e.target.value)}
+                      className="input text-xs !w-full"
+                    />
+                  </div>
+                )}
 
-                <div className="flex-1">
+                <div className="flex-1 min-w-[100px]">
                   <input
                     type="number"
                     placeholder={`Amount (${currencySymbol})`}
@@ -243,7 +328,7 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
                   )}
                 </div>
 
-                <div className="flex-1">
+                <div className="flex-1 min-w-[120px]">
                   <input
                     type="date"
                     value={inst.dueDate}
@@ -253,12 +338,12 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
                   />
                 </div>
 
-                {installments.length > 1 && inst.paidAmount === 0 && (
+                {feeType === "installment" && installments.length > 1 && inst.paidAmount === 0 && (
                   <button
                     type="button"
                     onClick={() => removeInstallment(idx)}
                     className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded transition-colors shrink-0"
-                    title="Remove milestone"
+                    title="Remove payment"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -268,7 +353,7 @@ export const EditFeeScheduleModal: React.FC<EditFeeScheduleModalProps> = ({
           </div>
 
           <div className="flex items-center justify-between p-2 rounded bg-slate-100 dark:bg-pitch-800/80 text-xs">
-            <span className="text-slate-500">Updated Total:</span>
+            <span className="text-slate-500">Updated Net Total:</span>
             <span className="font-mono font-bold text-slate-900 dark:text-white">
               {currencySymbol}{calculatedTotal.toLocaleString()}
             </span>

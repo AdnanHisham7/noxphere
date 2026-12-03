@@ -125,16 +125,25 @@ export interface FranchiseTransferLogEntry {
 
 export interface StudentReportFeeInstallment {
   installmentNumber: number;
+  title?: string;
   amount: number;
   dueDate: string;
   paidAmount: number;
   paidAt?: string;
   status: string;
+  paymentMethod?: string;
+  transactionId?: string;
 }
 
 export interface StudentReportFee {
   _id: string;
   feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  discount?: number;
+  notes?: string;
+  currency?: string;
+  totalAmount?: number;
   finalAmount: number;
   overallStatus: string;
   installments: StudentReportFeeInstallment[];

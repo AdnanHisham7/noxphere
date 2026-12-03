@@ -159,11 +159,18 @@ export interface AnalyticsReport {
     studentName: string;
     franchiseName?: string;
     installmentNumber: number;
+    installmentTitle?: string;
+    totalInstallments?: number;
+    itemLabel?: string;
     amount: number;
     paidAt: string;
     paymentMethod?: string;
     transactionId?: string;
     feeType: string;
+    feeTitle?: string;
+    feeCategory?: string;
+    notes?: string;
+    discount?: number;
   }[];
   otherInflows: IncomeRecord[];
   stockSummary: {

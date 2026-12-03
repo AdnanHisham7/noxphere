@@ -919,11 +919,11 @@ const StudentDashboardPage: React.FC = () => {
                               className="flex items-center justify-between px-5 py-4"
                             >
                               <div>
-                                <div className="text-sm text-nox-high">
-                                  Installment {f.installmentNumber}
+                                <div className="text-sm font-medium text-nox-high">
+                                  {f.itemLabel || f.feeTitle || f.feeCategory || "Fee Payment"}
                                 </div>
                                 <div className="text-xs text-nox-low font-mono mt-0.5">
-                                  Due {new Date(f.dueDate).toLocaleDateString()}
+                                  {f.feeCategory ? `${f.feeCategory} · ` : ""}Due {new Date(f.dueDate).toLocaleDateString()}
                                 </div>
                               </div>
                               <div className="text-right">

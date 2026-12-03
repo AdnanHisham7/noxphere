@@ -18,6 +18,7 @@ import { FeeModel } from "../../../infrastructure/database/models/Fee.model";
 import { FranchiseModel } from "../../../infrastructure/database/models/Franchise.model";
 import { SalaryPaymentModel } from "../../../infrastructure/database/models/SalaryPayment.model";
 import { BadRequestError, NotFoundError } from "../../../shared/errors/AppError";
+import { getFeeDisplayTitle, getFeeCategoryLabel, getInstallmentDisplayLabel } from "../../../shared/utils/feeDisplay";
 
 export interface CreateExpenseInput {
   academyId: string;
@@ -57,11 +58,18 @@ export interface FeeInflowRecord {
   studentName: string;
   franchiseName?: string;
   installmentNumber: number;
+  installmentTitle?: string;
+  totalInstallments: number;
+  itemLabel: string;
   amount: number;
   paidAt: Date;
   paymentMethod?: string;
   transactionId?: string;
   feeType: string;
+  feeTitle: string;
+  feeCategory: string;
+  notes?: string;
+  discount?: number;
 }
 
 export class ExpenseUseCases {
@@ -898,6 +906,9 @@ export class ExpenseUseCases {
       const studentName = student ? `${student.firstName} ${student.lastName}` : "Student";
       const franchise = f.franchiseId as any;
       const franchiseName = franchise?.name;
+      const feeTitle = getFeeDisplayTitle(f);
+      const feeCategory = getFeeCategoryLabel(f);
+      const totalInstallments = f.installments?.length ?? 1;
 
       f.installments.forEach((inst) => {
         if (inst.paidAt && inst.paidAmount > 0) {
@@ -909,11 +920,18 @@ export class ExpenseUseCases {
               studentName,
               franchiseName,
               installmentNumber: inst.installmentNumber,
+              installmentTitle: (inst as any).title,
+              totalInstallments,
+              itemLabel: getInstallmentDisplayLabel(f, inst),
               amount: inst.paidAmount,
               paidAt: paidDate,
               paymentMethod: inst.paymentMethod || "Cash",
               transactionId: inst.transactionId,
               feeType: f.feeType,
+              feeTitle,
+              feeCategory,
+              notes: f.notes,
+              discount: f.discount,
             });
           }
         }

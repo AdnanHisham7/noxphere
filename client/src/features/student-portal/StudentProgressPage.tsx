@@ -31,6 +31,12 @@ import {
 } from "../../store/api/studentPortalApi";
 import { formatCurrency } from "../../utils/currency";
 import {
+  getFeeDisplayTitle,
+  getFeeCategoryLabel,
+  getInstallmentDisplayLabel,
+  formatPlanTypeLabel,
+} from "../../utils/feeHelpers";
+import {
   NoxPageHeader,
   NoxSkeleton,
   NoxEmptyState,
@@ -486,12 +492,23 @@ const FeesTab: React.FC = () => {
         >
           <div className="flex items-center justify-between mb-4">
             <div>
-              <div className="font-orbital text-sm font-medium text-nox-high capitalize">
-                {fee.feeType.replace("_", " ")}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-orbital text-sm font-medium text-nox-high">
+                  {getFeeDisplayTitle(fee)}
+                </span>
+                <span className="text-2xs font-mono px-2 py-0.5 rounded bg-white/10 text-nox-mid">
+                  {getFeeCategoryLabel(fee)}
+                </span>
+                <span className="text-2xs font-mono text-nox-low">
+                  {formatPlanTypeLabel(fee.feeType)}
+                </span>
               </div>
               <div className="text-xs text-nox-low font-mono mt-0.5">
                 {formatCurrency(fee.finalAmount, (fee as any).currency)} total
               </div>
+              {fee.notes && (
+                <p className="text-2xs text-nox-mid italic mt-1">{fee.notes}</p>
+              )}
             </div>
             <NoxStatusBadge status={fee.overallStatus} />
           </div>
@@ -502,7 +519,7 @@ const FeesTab: React.FC = () => {
                 className="flex items-center justify-between text-sm bg-white/[0.02] rounded-lg px-3 py-2.5"
               >
                 <span className="text-nox-mid text-xs">
-                  Installment {inst.installmentNumber} &bull; due{" "}
+                  {getInstallmentDisplayLabel(fee, inst)} &bull; due{" "}
                   {new Date(inst.dueDate).toLocaleDateString()}
                 </span>
                 <div className="flex items-center gap-3">

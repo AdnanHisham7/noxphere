@@ -69,12 +69,19 @@ import {
 import { useGetStudentsQuery } from "../../store/api/studentsApi";
 import { useCurrency } from "../../hooks/useCurrency";
 import { formatCurrency, getCurrencySymbol } from "../../utils/currency";
+import {
+  PRESET_FEE_CATEGORIES,
+  getFeeDisplayTitle,
+  getFeeCategoryLabel,
+  getInstallmentDisplayLabel,
+  formatPlanTypeLabel,
+} from "../../utils/feeHelpers";
 import { useGetFranchiseByIdQuery } from "../../store/api/franchiseApi";
 import { FeeReportsView } from "./components/FeeReportsView";
 import { EditFeeScheduleModal } from "./components/EditFeeScheduleModal";
 import { EditableReceiptModal } from "./components/EditableReceiptModal";
 
-const STATUS_VARIANT: Record<string, "green" | "red" | "yellow" | "gray"> = {
+export const STATUS_VARIANT: Record<string, "green" | "red" | "yellow" | "gray"> = {
   paid: "green",
   overdue: "red",
   partial: "yellow",
@@ -589,7 +596,14 @@ const FeesPage: React.FC = () => {
         const studentName =
           `${fee.studentId?.firstName || ""} ${fee.studentId?.lastName || ""}`.toLowerCase();
         const feeType = (fee.feeType || "").toLowerCase();
-        return studentName.includes(q) || feeType.includes(q);
+        const feeTitle = (fee.feeTitle || "").toLowerCase();
+        const feeCategory = (fee.feeCategory || "").toLowerCase();
+        return (
+          studentName.includes(q) ||
+          feeType.includes(q) ||
+          feeTitle.includes(q) ||
+          feeCategory.includes(q)
+        );
       }
       return true;
     });
@@ -997,7 +1011,7 @@ const FeesPage: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
             <input
               type="text"
-              placeholder="Search by student name, fee type..."
+              placeholder="Search by player name, fee title, fee type..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="input !pl-9 !py-1.5 text-xs w-full bg-slate-50 dark:bg-pitch-800"
@@ -1372,7 +1386,7 @@ const FeesPage: React.FC = () => {
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider font-semibold">
                     <th className="py-2.5 px-3">Player</th>
-                    <th className="py-2.5 px-3">Fee Type</th>
+                    <th className="py-2.5 px-3">Fee Title &amp; Type</th>
                     <th className="py-2.5 px-3 text-right">Invoiced</th>
                     <th className="py-2.5 px-3 text-right">Collected</th>
                     <th className="py-2.5 px-3 text-right">Balance</th>
@@ -1431,9 +1445,14 @@ const FeesPage: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className="capitalize font-mono text-slate-700 dark:text-slate-300">
-                              {fee.feeType.replace("_", " ")}
-                            </span>
+                            <div className="font-semibold text-slate-800 dark:text-slate-200">
+                              {getFeeDisplayTitle(fee)}
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500">
+                              <span>{getFeeCategoryLabel(fee)}</span>
+                              <span>·</span>
+                              <span className="font-mono">{formatPlanTypeLabel(fee.feeType)}</span>
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono text-slate-900 dark:text-white">
                             {formatCurrency(fee.finalAmount, (fee as any).currency || currency)}
@@ -1619,6 +1638,9 @@ const FeesPage: React.FC = () => {
           branchName={currentFranchise?.name}
           studentName={receiptTarget.studentName}
           feeType={receiptTarget.fee.feeType}
+          feeTitle={getFeeDisplayTitle(receiptTarget.fee)}
+          feeCategory={getFeeCategoryLabel(receiptTarget.fee)}
+          itemLabel={getInstallmentDisplayLabel(receiptTarget.fee, receiptTarget.installment)}
           installmentNumber={receiptTarget.installment.installmentNumber}
           amountPaid={receiptTarget.installment.paidAmount || 0}
           totalAmount={receiptTarget.installment.amount}
@@ -1677,7 +1699,7 @@ interface FeePlanDetailBlockProps {
   onToggleAudit: () => void;
 }
 
-const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
+export const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
   fee,
   studentName,
   remindingKey,
@@ -1709,13 +1731,24 @@ const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
       {/* Plan Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider capitalize font-mono">
-            {fee.feeType.replace("_", " ")}
+          <span className="text-xs font-bold text-slate-900 dark:text-white tracking-wide">
+            {getFeeDisplayTitle(fee)}
+          </span>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
+            {getFeeCategoryLabel(fee)}
+          </span>
+          <span className="text-[10px] font-mono text-slate-500">
+            {formatPlanTypeLabel(fee.feeType)}
           </span>
           <span className="text-slate-500 text-2xs">·</span>
           <span className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
             Total: {formatCurrency(fee.finalAmount, (fee as any).currency)}
           </span>
+          {(fee.discount ?? 0) > 0 && (
+            <span className="text-[10px] font-mono text-emerald-500">
+              (Discount: {formatCurrency(fee.discount || 0, (fee as any).currency)})
+            </span>
+          )}
           {isPendingVerification && (
             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 animate-pulse">
               <ShieldAlert size={11} />
@@ -1756,6 +1789,12 @@ const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
         </div>
       </div>
 
+      {fee.notes && (
+        <p className="text-2xs text-slate-500 dark:text-slate-400 italic">
+          Notes: {fee.notes}
+        </p>
+      )}
+
       {/* High-density Installments List */}
       <div className="space-y-1.5">
         {fee.installments.map((inst) => {
@@ -1763,6 +1802,7 @@ const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
             new Date(inst.dueDate).getTime() < Date.now() &&
             inst.status !== "paid";
           const unpaid = Math.max(0, inst.amount - (inst.paidAmount || 0));
+          const instLabel = getInstallmentDisplayLabel(fee, inst);
 
           return (
             <div
@@ -1771,11 +1811,11 @@ const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
               data-highlight-id={`${fee._id}-${inst.installmentNumber}`}
               className="flex items-center justify-between text-xs bg-slate-50 dark:bg-pitch-700/50 border border-slate-200/80 dark:border-white/5 rounded-lg px-3 py-2 flex-wrap gap-2 hover:bg-slate-100 dark:hover:bg-pitch-700/80 transition-colors shadow-2xs"
             >
-              {/* Left Info: Milestone #, Due Date, Payment Details */}
+              {/* Left Info: Label, Due Date, Payment Details */}
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-slate-900 dark:text-white">
-                    Milestone {inst.installmentNumber}
+                    {instLabel}
                   </span>
                   <span className="text-slate-500">·</span>
                   <span
@@ -2010,9 +2050,9 @@ const FeePlanDetailBlock: React.FC<FeePlanDetailBlockProps> = ({
 
 // ─── Modal Components ─────────────────────────────────────────────────────────
 
-const emptyInstallment = () => ({ amount: "", dueDate: "" });
+const emptyInstallment = () => ({ title: "", amount: "", dueDate: "" });
 
-const CreateFeeModal: React.FC<{
+export const CreateFeeModal: React.FC<{
   franchiseId: string;
   initialStudentId?: string;
   onClose: () => void;
@@ -2040,10 +2080,14 @@ const CreateFeeModal: React.FC<{
   const [playerFilter, setPlayerFilter] = useState<string>("");
 
   const [feeType, setFeeType] = useState<CreateFeeBody["feeType"]>("one_time");
+  const [feeTitle, setFeeTitle] = useState("");
+  const [selectedFeeCategory, setSelectedFeeCategory] = useState<string>(PRESET_FEE_CATEGORIES[1]); // "Monthly Fee"
+  const [customFeeCategory, setCustomFeeCategory] = useState("");
   const [totalAmount, setTotalAmount] = useState("");
   const [discount, setDiscount] = useState("");
+  const [oneTimeDueDate, setOneTimeDueDate] = useState("");
   const [notes, setNotes] = useState("");
-  const [installments, setInstallments] = useState([emptyInstallment()]);
+  const [installments, setInstallments] = useState([emptyInstallment(), emptyInstallment()]);
 
   const categories = useMemo(() => {
     const cats = new Set<string>();
@@ -2070,7 +2114,9 @@ const CreateFeeModal: React.FC<{
 
   const setFeeTypeAndAdjust = (type: CreateFeeBody["feeType"]) => {
     setFeeType(type);
-    if (type !== "installment") setInstallments([emptyInstallment()]);
+    if (type === "installment" && installments.length < 2) {
+      setInstallments([emptyInstallment(), emptyInstallment()]);
+    }
   };
 
   const addInstallment = () =>
@@ -2079,7 +2125,7 @@ const CreateFeeModal: React.FC<{
     setInstallments((prev) => prev.filter((_, idx) => idx !== i));
   const updateInstallment = (
     i: number,
-    field: "amount" | "dueDate",
+    field: "title" | "amount" | "dueDate",
     value: string,
   ) => {
     setInstallments((prev) =>
@@ -2089,10 +2135,12 @@ const CreateFeeModal: React.FC<{
 
   const splitEvenly = () => {
     const total = parseFloat(totalAmount);
-    if (!total || installments.length === 0) return;
-    const each = Math.floor((total / installments.length) * 100) / 100;
+    const disc = parseFloat(discount) || 0;
+    const net = Math.max(0, total - disc);
+    if (!net || installments.length === 0) return;
+    const each = Math.floor((net / installments.length) * 100) / 100;
     const remainder =
-      Math.round((total - each * installments.length) * 100) / 100;
+      Math.round((net - each * installments.length) * 100) / 100;
     setInstallments((prev) =>
       prev.map((inst, i) => ({
         ...inst,
@@ -2107,23 +2155,70 @@ const CreateFeeModal: React.FC<{
       toast.error("Please select at least one player to schedule this fee for");
       return;
     }
-    const total = parseFloat(totalAmount);
-    if (!total || total <= 0) {
-      toast.error("Enter a valid total amount");
+    if (!feeTitle.trim()) {
+      toast.error("Please enter a fee title");
       return;
     }
+    const effectiveFeeCategory =
+      selectedFeeCategory === "__custom__"
+        ? customFeeCategory.trim()
+        : selectedFeeCategory;
+    if (!effectiveFeeCategory) {
+      toast.error("Please select or enter a fee type");
+      return;
+    }
+
+    const total = parseFloat(totalAmount);
+    if (!total || total <= 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    const disc = parseFloat(discount) || 0;
+    if (disc < 0 || disc >= total) {
+      toast.error("Discount must be less than the total amount");
+      return;
+    }
+    const finalAmount = total - disc;
+
+    if (feeType === "one_time") {
+      if (!oneTimeDueDate) {
+        toast.error("Please select a due date");
+        return;
+      }
+      onCreate(
+        {
+          franchiseId,
+          feeType: "one_time",
+          feeTitle: feeTitle.trim(),
+          feeCategory: effectiveFeeCategory,
+          totalAmount: total,
+          discount: disc > 0 ? disc : undefined,
+          currency,
+          notes: notes.trim() || undefined,
+          installments: [
+            {
+              installmentNumber: 1,
+              amount: finalAmount,
+              dueDate: new Date(oneTimeDueDate).toISOString(),
+            },
+          ],
+        },
+        targetStudentIds,
+      );
+      return;
+    }
+
     if (installments.some((i) => !i.amount || !i.dueDate)) {
-      toast.error("Fill in an amount and due date for every milestone");
+      toast.error("Fill in an amount and due date for every payment schedule item");
       return;
     }
     const installmentTotal = installments.reduce(
       (sum, i) => sum + parseFloat(i.amount || "0"),
       0,
     );
-    const finalAmount = total - (parseFloat(discount) || 0);
     if (Math.abs(installmentTotal - finalAmount) > 0.5) {
       toast.error(
-        `Installments (${currencySymbol}${installmentTotal.toFixed(2)}) must add up to the total minus discount (${currencySymbol}${finalAmount.toFixed(2)})`,
+        `Scheduled payments (${currencySymbol}${installmentTotal.toFixed(2)}) must add up to the total minus discount (${currencySymbol}${finalAmount.toFixed(2)})`,
       );
       return;
     }
@@ -2131,13 +2226,16 @@ const CreateFeeModal: React.FC<{
     onCreate(
       {
         franchiseId,
-        feeType,
+        feeType: "installment",
+        feeTitle: feeTitle.trim(),
+        feeCategory: effectiveFeeCategory,
         totalAmount: total,
-        discount: parseFloat(discount) || undefined,
+        discount: disc > 0 ? disc : undefined,
         currency,
-        notes: notes || undefined,
+        notes: notes.trim() || undefined,
         installments: installments.map((inst, i) => ({
           installmentNumber: i + 1,
+          title: inst.title.trim() || undefined,
           amount: parseFloat(inst.amount),
           dueDate: new Date(inst.dueDate).toISOString(),
         })),
@@ -2305,9 +2403,9 @@ const CreateFeeModal: React.FC<{
         </div>
 
         <div>
-          <label className="label text-xs">Fee type</label>
+          <label className="label text-xs">Payment Mode</label>
           <div className="flex gap-2">
-            {(["one_time", "installment", "early_bird"] as const).map((t) => (
+            {(["one_time", "installment"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -2319,19 +2417,48 @@ const CreateFeeModal: React.FC<{
                     : "bg-slate-50 dark:bg-pitch-800 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-white/25",
                 )}
               >
-                {t === "one_time"
-                  ? "One-time"
-                  : t === "installment"
-                    ? "Installment plan"
-                    : "Early bird"}
+                {t === "one_time" ? "One-time" : "Installment plan"}
               </button>
             ))}
           </div>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            label="Fee Title"
+            value={feeTitle}
+            onChange={(e) => setFeeTitle(e.target.value)}
+            placeholder="e.g. May 2026 Training Fee"
+            required
+          />
+
+          <Select
+            label="Fee Type"
+            value={selectedFeeCategory}
+            onChange={(e) => setSelectedFeeCategory(e.target.value)}
+          >
+            {PRESET_FEE_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+            <option value="__custom__">Custom Fee Type...</option>
+          </Select>
+        </div>
+
+        {selectedFeeCategory === "__custom__" && (
+          <Input
+            label="Custom Fee Type"
+            value={customFeeCategory}
+            onChange={(e) => setCustomFeeCategory(e.target.value)}
+            placeholder="e.g. Tournament Fee, Summer Camp Fee"
+            required
+          />
+        )}
+
         <div className="grid grid-cols-2 gap-4">
           <Input
-            label={`Total amount (${currencySymbol})`}
+            label={feeType === "one_time" ? `Amount (${currencySymbol})` : `Total amount (${currencySymbol})`}
             type="number"
             min={1}
             value={totalAmount}
@@ -2347,71 +2474,96 @@ const CreateFeeModal: React.FC<{
           />
         </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="label !mb-0 text-xs">
-              {feeType === "installment"
-                ? "Milestone installments"
-                : "Payment due date"}
-            </label>
-            <div className="flex gap-3">
-              {totalAmount && (
-                <button
-                  type="button"
-                  onClick={splitEvenly}
-                  className="text-2xs text-volt-400 hover:underline"
-                >
-                  Split evenly
-                </button>
-              )}
-              {feeType === "installment" && (
+        {totalAmount && parseFloat(discount) > 0 && (
+          <div className="text-2xs font-mono text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-1.5 flex items-center justify-between">
+            <span>Net Payable After Discount:</span>
+            <span className="font-bold">
+              {currencySymbol}
+              {Math.max(0, (parseFloat(totalAmount) || 0) - (parseFloat(discount) || 0)).toLocaleString()}
+            </span>
+          </div>
+        )}
+
+        {feeType === "one_time" ? (
+          <Input
+            label="Due Date"
+            type="date"
+            value={oneTimeDueDate}
+            onChange={(e) => setOneTimeDueDate(e.target.value)}
+            required
+          />
+        ) : (
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="label !mb-0 text-xs">
+                Installment Schedule
+              </label>
+              <div className="flex gap-3">
+                {totalAmount && (
+                  <button
+                    type="button"
+                    onClick={splitEvenly}
+                    className="text-2xs text-volt-400 hover:underline"
+                  >
+                    Split evenly
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={addInstallment}
                   className="text-2xs text-ice-400 hover:underline"
                 >
-                  + Add installment
+                  + Add payment
                 </button>
-              )}
+              </div>
+            </div>
+            <div className="space-y-2">
+              {installments.map((inst, i) => (
+                <div key={i} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <span className="text-2xs text-slate-500 w-5">{i + 1}.</span>
+                  <input
+                    type="text"
+                    placeholder="Label (optional, e.g. Month 1)"
+                    value={inst.title}
+                    onChange={(e) =>
+                      updateInstallment(i, "title", e.target.value)
+                    }
+                    className="input flex-1 min-w-[130px] text-xs"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Amount"
+                    value={inst.amount}
+                    onChange={(e) =>
+                      updateInstallment(i, "amount", e.target.value)
+                    }
+                    className="input w-28 sm:w-32 text-xs"
+                    required
+                  />
+                  <input
+                    type="date"
+                    value={inst.dueDate}
+                    onChange={(e) =>
+                      updateInstallment(i, "dueDate", e.target.value)
+                    }
+                    className="input w-36 text-xs"
+                    required
+                  />
+                  {installments.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeInstallment(i)}
+                      className="text-slate-500 hover:text-rose-400 px-1"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
-          <div className="space-y-2">
-            {installments.map((inst, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <span className="text-2xs text-slate-500 w-5">{i + 1}.</span>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="Amount"
-                  value={inst.amount}
-                  onChange={(e) =>
-                    updateInstallment(i, "amount", e.target.value)
-                  }
-                  className="input flex-1 text-xs"
-                  required
-                />
-                <input
-                  type="date"
-                  value={inst.dueDate}
-                  onChange={(e) =>
-                    updateInstallment(i, "dueDate", e.target.value)
-                  }
-                  className="input flex-1 text-xs"
-                  required
-                />
-                {feeType === "installment" && installments.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeInstallment(i)}
-                    className="text-slate-500 hover:text-rose-400 px-1"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
 
         <div>
           <label className="label text-xs">Notes (optional)</label>
@@ -2439,7 +2591,7 @@ const CreateFeeModal: React.FC<{
   );
 };
 
-const VerifyPaymentModal: React.FC<{
+export const VerifyPaymentModal: React.FC<{
   fee: AdminFeeRecord;
   installment: FeeInstallment;
   onClose: () => void;
@@ -2511,15 +2663,18 @@ const VerifyPaymentModal: React.FC<{
           <div className="grid grid-cols-2 gap-2 text-xs border-t border-slate-200 dark:border-white/10 pt-3">
             <div>
               <span className="text-slate-500 block text-2xs uppercase tracking-wider font-mono">
-                Installment Milestone
+                Fee Item
               </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
-                Installment #{installment.installmentNumber}
+                {getInstallmentDisplayLabel(fee, installment)}
+              </span>
+              <span className="block text-[10px] text-slate-500">
+                {getFeeCategoryLabel(fee)}
               </span>
             </div>
             <div>
               <span className="text-slate-500 block text-2xs uppercase tracking-wider font-mono">
-                Milestone Due Date
+                Due Date
               </span>
               <span className="font-mono text-slate-800 dark:text-slate-200">
                 {new Date(installment.dueDate).toLocaleDateString()}
@@ -2642,7 +2797,7 @@ const VerifyPaymentModal: React.FC<{
   );
 };
 
-const RecordPaymentModal: React.FC<{
+export const RecordPaymentModal: React.FC<{
   target: { feeId: string; installmentNumber: number; amount: number; currency?: string };
   onClose: () => void;
 }> = ({ target, onClose }) => {
@@ -2913,7 +3068,7 @@ const RecordPaymentModal: React.FC<{
   );
 };
 
-const EditPaymentModal: React.FC<{
+export const EditPaymentModal: React.FC<{
   target: {
     feeId: string;
     installmentNumber: number;

@@ -28,8 +28,26 @@ export interface MyDashboard {
   };
 
   todayStatus: string | null;
-  upcomingFees: { installmentNumber: number; amount: number; dueDate: string; currency?: string }[];
-  overdueFees: { installmentNumber: number; amount: number; dueDate: string; currency?: string }[];
+  upcomingFees: {
+    installmentNumber: number;
+    feeType?: string;
+    feeTitle?: string;
+    feeCategory?: string;
+    itemLabel?: string;
+    amount: number;
+    dueDate: string;
+    currency?: string;
+  }[];
+  overdueFees: {
+    installmentNumber: number;
+    feeType?: string;
+    feeTitle?: string;
+    feeCategory?: string;
+    itemLabel?: string;
+    amount: number;
+    dueDate: string;
+    currency?: string;
+  }[];
   recentRemarks: { _id: string; text: string; date: string }[];
 }
 
@@ -54,6 +72,7 @@ export interface AttendanceResult {
 
 export interface FeeInstallment {
   installmentNumber: number;
+  title?: string;
   amount: number;
   dueDate: string;
   paidAmount: number;
@@ -63,6 +82,10 @@ export interface FeeInstallment {
 export interface FeeRecord {
   _id: string;
   feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  discount?: number;
+  notes?: string;
   finalAmount: number;
   overallStatus: string;
   installments: FeeInstallment[];

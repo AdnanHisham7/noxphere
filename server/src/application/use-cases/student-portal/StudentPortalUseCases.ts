@@ -6,6 +6,7 @@ import { PerformanceModel } from "../../../infrastructure/database/models/Perfor
 import { CoachRemarkModel } from "../../../infrastructure/database/models/CoachRemark.model";
 import { SessionModel } from "../../../infrastructure/database/models/Session.model";
 import { NotFoundError, ForbiddenError } from "../../../shared/errors/AppError";
+import { getFeeDisplayTitle, getFeeCategoryLabel, getInstallmentDisplayLabel } from "../../../shared/utils/feeDisplay";
 
 export class StudentPortalUseCases {
   /** Every method here resolves the Student doc via the logged-in user's own
@@ -49,14 +50,38 @@ export class StudentPortalUseCases {
 
     const now = new Date();
     const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-    const upcomingFees: { installmentNumber: number; amount: number; dueDate: Date; currency: string }[] = [];
-    const overdueFees: { installmentNumber: number; amount: number; dueDate: Date; currency: string }[] = [];
+    const upcomingFees: {
+      installmentNumber: number;
+      feeType: string;
+      feeTitle: string;
+      feeCategory: string;
+      itemLabel: string;
+      amount: number;
+      dueDate: Date;
+      currency: string;
+    }[] = [];
+    const overdueFees: {
+      installmentNumber: number;
+      feeType: string;
+      feeTitle: string;
+      feeCategory: string;
+      itemLabel: string;
+      amount: number;
+      dueDate: Date;
+      currency: string;
+    }[] = [];
 
     for (const fee of fees) {
+      const feeTitle = getFeeDisplayTitle(fee);
+      const feeCategory = getFeeCategoryLabel(fee);
       for (const inst of fee.installments) {
         if (inst.status === "paid" || inst.status === "refunded") continue;
         const entry = {
           installmentNumber: inst.installmentNumber,
+          feeType: fee.feeType,
+          feeTitle,
+          feeCategory,
+          itemLabel: getInstallmentDisplayLabel(fee, inst),
           amount: inst.amount - inst.paidAmount,
           dueDate: inst.dueDate,
           currency: fee.currency || "INR",

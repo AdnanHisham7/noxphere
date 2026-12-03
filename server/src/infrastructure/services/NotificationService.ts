@@ -700,9 +700,10 @@ export class NotificationService {
       paymentInstructions = ' Scan the attached QR code to pay instantly.';
     }
 
-    const title = isOverdue ? 'Installment Overdue Alert' : isToday ? 'Installment Due Today' : 'Installment Payment Reminder';
+    const title = isOverdue ? 'Fee Overdue Alert' : isToday ? 'Fee Due Today' : 'Fee Payment Reminder';
+    const feeLabel = extraData?.feeTitle ? ` (${extraData.feeTitle})` : '';
     const formattedAmount = formatCurrencyDisplay(amount, currency);
-    const body = `${formattedAmount} for ${studentName} ${timing}. Please pay to avoid disruption to training.${paymentInstructions}`;
+    const body = `${formattedAmount}${feeLabel} for ${studentName} ${timing}. Please pay to avoid disruption to training.${paymentInstructions}`;
     const effectiveQrImage = paymentMethod === 'bank_transfer' ? undefined : qrImageUrl;
 
     await this.send({

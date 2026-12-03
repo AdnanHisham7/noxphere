@@ -25,7 +25,16 @@ export interface GuardianFeeUrgencyItem {
   studentName: string;
   studentPhoto?: string;
   feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  notes?: string;
+  discount?: number;
+  totalFeeAmount?: number;
+  finalFeeAmount?: number;
   installmentNumber: number;
+  installmentTitle?: string;
+  totalInstallments?: number;
+  itemLabel?: string;
   amount: number;
   totalAmount: number;
   paidAmount: number;
@@ -41,6 +50,32 @@ export interface GuardianFeeUrgencyItem {
     notes?: string;
     submittedAt?: string;
   };
+}
+
+export interface GuardianPaidFeeItem {
+  feeId: string;
+  studentId: string;
+  studentName: string;
+  studentPhoto?: string;
+  feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  notes?: string;
+  discount?: number;
+  totalFeeAmount?: number;
+  finalFeeAmount?: number;
+  installmentNumber: number;
+  installmentTitle?: string;
+  totalInstallments?: number;
+  itemLabel?: string;
+  amount: number;
+  paidAmount: number;
+  paidAt?: string;
+  dueDate: string;
+  paymentMethod?: string;
+  transactionId?: string;
+  receiptUrl?: string;
+  currency: string;
 }
 
 export interface GuardianDashboardSession {
@@ -113,6 +148,7 @@ export interface GuardianDashboard {
   pendingFees: GuardianFeeUrgencyItem[];
   upcomingFees: GuardianFeeUrgencyItem[];
   verificationPendingFees?: GuardianFeeUrgencyItem[];
+  paidFees?: GuardianPaidFeeItem[];
   overdueFees?: GuardianFeeUrgencyItem[];
   sessions?: {
     today: GuardianDashboardSession[];
@@ -143,6 +179,7 @@ export interface AttendanceResult {
 
 export interface FeeInstallment {
   installmentNumber: number;
+  title?: string;
   amount: number;
   dueDate: string;
   paidAmount: number;
@@ -163,6 +200,11 @@ export interface FeeInstallment {
 export interface FeeRecord {
   _id: string;
   feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  discount?: number;
+  notes?: string;
+  currency?: string;
   totalAmount: number;
   finalAmount: number;
   overallStatus: string;

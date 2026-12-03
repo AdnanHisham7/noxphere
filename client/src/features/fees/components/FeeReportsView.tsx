@@ -22,6 +22,11 @@ import {
 import { jsPDF } from "jspdf";
 import { Badge, Button } from "../../../components/ui";
 import { formatCurrency } from "../../../utils/currency";
+import {
+  getFeeDisplayTitle,
+  getFeeCategoryLabel,
+  getInstallmentDisplayLabel,
+} from "../../../utils/feeHelpers";
 import type { AdminFeeRecord, FeeInstallment } from "../../../store/api/adminFeesApi";
 
 export interface FeeReportsViewProps {
@@ -40,6 +45,9 @@ interface FlattenedInstallmentRow {
   studentId: string;
   studentName: string;
   feeType: string;
+  feeTitle: string;
+  feeCategory: string;
+  itemLabel: string;
   installmentNumber: number;
   dueDate: Date;
   dueDateStr: string;
@@ -107,6 +115,9 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
           studentId: sId,
           studentName,
           feeType: f.feeType,
+          feeTitle: getFeeDisplayTitle(f),
+          feeCategory: getFeeCategoryLabel(f),
+          itemLabel: getInstallmentDisplayLabel(f, inst),
           installmentNumber: inst.installmentNumber,
           dueDate,
           dueDateStr: dueDate.toLocaleDateString("en-IN", {
@@ -189,9 +200,11 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = row.studentName.toLowerCase().includes(q);
+        const matchesTitle = row.feeTitle.toLowerCase().includes(q);
+        const matchesCategory = row.feeCategory.toLowerCase().includes(q);
         const matchesType = row.feeType.toLowerCase().includes(q);
         const matchesMethod = (row.paymentMethod || "").toLowerCase().includes(q);
-        if (!matchesName && !matchesType && !matchesMethod) return false;
+        if (!matchesName && !matchesTitle && !matchesCategory && !matchesType && !matchesMethod) return false;
       }
 
       return true;
@@ -371,8 +384,8 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
     doc.setTextColor(71, 85, 105);
 
     doc.text("PLAYER", colX[0] + 4, y + 13);
-    doc.text("PLAN", colX[1], y + 13);
-    doc.text("MILESTONE", colX[2], y + 13);
+    doc.text("FEE TYPE", colX[1], y + 13);
+    doc.text("FEE TITLE", colX[2], y + 13);
     doc.text("DUE DATE", colX[3], y + 13);
     doc.text("SCHEDULED", colX[4], y + 13);
     doc.text("COLLECTED", colX[5], y + 13);
@@ -396,8 +409,8 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
         doc.setFontSize(8);
         doc.setTextColor(71, 85, 105);
         doc.text("PLAYER", colX[0] + 4, y + 13);
-        doc.text("PLAN", colX[1], y + 13);
-        doc.text("MILESTONE", colX[2], y + 13);
+        doc.text("FEE TYPE", colX[1], y + 13);
+        doc.text("FEE TITLE", colX[2], y + 13);
         doc.text("DUE DATE", colX[3], y + 13);
         doc.text("SCHEDULED", colX[4], y + 13);
         doc.text("COLLECTED", colX[5], y + 13);
@@ -417,10 +430,12 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
       doc.text(truncatedName, colX[0] + 4, y + 2);
 
       doc.setTextColor(100, 116, 139);
-      doc.text(r.feeType.replace("_", " "), colX[1], y + 2);
+      const catTrunc = r.feeCategory.length > 12 ? `${r.feeCategory.slice(0, 11)}..` : r.feeCategory;
+      doc.text(catTrunc, colX[1], y + 2);
 
       doc.setTextColor(30, 41, 59);
-      doc.text(`#${r.installmentNumber}`, colX[2], y + 2);
+      const itemTrunc = r.itemLabel.length > 12 ? `${r.itemLabel.slice(0, 11)}..` : r.itemLabel;
+      doc.text(itemTrunc, colX[2], y + 2);
       doc.text(r.dueDateStr, colX[3], y + 2);
       doc.text(`${pdfCurrency}${r.amount.toLocaleString("en-IN")}`, colX[4], y + 2);
 
@@ -449,8 +464,8 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
     if (filteredRows.length === 0) return;
     const headers = [
       "Player Name",
+      "Fee Title",
       "Fee Type",
-      "Milestone",
       "Due Date",
       "Total Amount",
       "Paid Amount",
@@ -461,8 +476,8 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
 
     const rowsData = filteredRows.map((r) => [
       `"${r.studentName.replace(/"/g, '""')}"`,
-      `"${r.feeType}"`,
-      `"Milestone ${r.installmentNumber}"`,
+      `"${r.itemLabel.replace(/"/g, '""')}"`,
+      `"${r.feeCategory.replace(/"/g, '""')}"`,
       `"${r.dueDateStr}"`,
       r.amount,
       r.paidAmount,
@@ -874,8 +889,8 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
               <thead className="bg-slate-50 dark:bg-pitch-900/60 border-b border-slate-200 dark:border-white/5 text-2xs uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="py-2.5 px-3 font-semibold">Player</th>
-                  <th className="py-2.5 px-3 font-semibold">Plan Type</th>
-                  <th className="py-2.5 px-3 font-semibold">Milestone</th>
+                  <th className="py-2.5 px-3 font-semibold">Fee Type</th>
+                  <th className="py-2.5 px-3 font-semibold">Fee Title</th>
                   <th className="py-2.5 px-3 font-semibold">Due Date</th>
                   <th className="py-2.5 px-3 font-semibold text-right">Scheduled</th>
                   <th className="py-2.5 px-3 font-semibold text-right">Collected</th>
@@ -903,11 +918,11 @@ export const FeeReportsView: React.FC<FeeReportsViewProps> = ({
                         r.studentName
                       )}
                     </td>
-                    <td className="py-2.5 px-3 uppercase text-2xs font-mono text-slate-500">
-                      {r.feeType.replace("_", " ")}
+                    <td className="py-2.5 px-3 text-2xs font-mono text-slate-500">
+                      {r.feeCategory}
                     </td>
-                    <td className="py-2.5 px-3 font-mono font-medium text-slate-700 dark:text-slate-300">
-                      #{r.installmentNumber}
+                    <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-300">
+                      {r.itemLabel}
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 text-2xs">
                       {r.dueDateStr}

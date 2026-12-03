@@ -5,6 +5,9 @@ export interface ReceiptData {
   academyName: string;
   studentName: string;
   installmentNumber: number;
+  feeTitle?: string;
+  feeCategory?: string;
+  itemLabel?: string;
   amountPaid: number;
   totalInstallmentAmount: number;
   currency: string;
@@ -86,11 +89,14 @@ export function generateReceiptPdf(data: ReceiptData): Promise<Buffer> {
       .font("Helvetica-Bold")
       .fontSize(13)
       .text(data.studentName, 55, yPos + 24);
+    const subtitleText = [data.feeTitle, data.feeCategory].filter(Boolean).join(" · ") || "Fee Payment";
+    const itemDesc = data.itemLabel || data.feeTitle || data.feeCategory || "Academy Fee";
+
     doc
       .fillColor(textMuted)
       .font("Helvetica")
       .fontSize(9)
-      .text(`Installment #${data.installmentNumber} Payment`, 55, yPos + 42);
+      .text(subtitleText, 55, yPos + 42, { width: 195, ellipsis: true });
 
     // Center Column: Payment Info
     doc
@@ -141,7 +147,7 @@ export function generateReceiptPdf(data: ReceiptData): Promise<Buffer> {
     yPos += 24;
     doc.rect(40, yPos, 515, 34).fillAndStroke("#ffffff", borderMuted);
     doc.fillColor(primaryColor).font("Helvetica-Bold").fontSize(10);
-    doc.text(`Tuition & Training Fee - Installment #${data.installmentNumber}`, 55, yPos + 11);
+    doc.text(itemDesc, 55, yPos + 11, { width: 245, ellipsis: true });
     doc.font("Helvetica").fontSize(10);
     doc.text(`${data.currency} ${data.totalInstallmentAmount.toLocaleString("en-IN")}`, 310, yPos + 11, { width: 90, align: "right" });
     doc.font("Helvetica-Bold").fillColor(accentColor);
@@ -174,7 +180,7 @@ export function generateReceiptPdf(data: ReceiptData): Promise<Buffer> {
     const summaryWidth = 245;
     doc.roundedRect(summaryX, yPos, summaryWidth, 75, 6).fillAndStroke(bgCard, borderMuted);
 
-    doc.fillColor(textMuted).font("Helvetica").fontSize(9).text("Total Installment Cost:", summaryX + 15, yPos + 12);
+    doc.fillColor(textMuted).font("Helvetica").fontSize(9).text("Total Scheduled Amount:", summaryX + 15, yPos + 12);
     doc.fillColor(primaryColor).font("Helvetica-Bold").fontSize(9).text(`${data.currency} ${data.totalInstallmentAmount.toLocaleString("en-IN")}`, summaryX + 15, yPos + 12, { width: summaryWidth - 30, align: "right" });
 
     doc.fillColor(textMuted).font("Helvetica").fontSize(9).text("Amount Paid:", summaryX + 15, yPos + 28);
