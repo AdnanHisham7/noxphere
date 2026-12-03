@@ -3,6 +3,7 @@ import React, { useRef, useState } from "react";
 import { Modal, Button } from "../../../components/ui";
 import { type AnalyticsReport } from "../../../store/api/expenseApi";
 import { useCurrency } from "../../../hooks/useCurrency";
+import { formatPlanTypeLabel } from "../../../utils/feeHelpers";
 import { format } from "date-fns";
 import { Printer, Download, FileDown, X, Building, Calendar, DollarSign, PackageCheck } from "lucide-react";
 import toast from "react-hot-toast";
@@ -348,9 +349,11 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
       rows.push(["ITEMIZED INFLOWS (STUDENT FEES & OTHER REVENUES)"]);
       rows.push(["Date", "Type", "Source / Student", "Branch", "Amount (INR)", "Payment Method", "Ref / Txn ID"]);
       feeInflows.forEach((f) => {
+        const feeLabel = f.itemLabel || f.feeTitle || formatPlanTypeLabel(f.feeType);
+        const feeCat = f.feeCategory || formatPlanTypeLabel(f.feeType);
         rows.push([
           format(new Date(f.paidAt), "yyyy-MM-dd"),
-          `Student Fee (#${f.installmentNumber})`,
+          `${feeLabel} (${feeCat})`,
           f.studentName,
           f.franchiseName || franchiseName,
           f.amount.toString(),
@@ -768,7 +771,10 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                           {format(new Date(f.paidAt), "dd/MM/yyyy")}
                         </td>
                         <td className="border border-slate-200 px-2.5 py-1 text-emerald-700 font-semibold text-[10px]">
-                          Student Fee Inst #{f.installmentNumber}
+                          <div>{f.itemLabel || f.feeTitle || formatPlanTypeLabel(f.feeType)}</div>
+                          {f.feeCategory && (
+                            <div className="text-[9px] text-slate-500 font-normal">{f.feeCategory}</div>
+                          )}
                         </td>
                         <td className="border border-slate-200 px-2.5 py-1 font-medium">{f.studentName}</td>
                         <td className="border border-slate-200 px-2.5 py-1 capitalize text-slate-600">

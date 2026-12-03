@@ -9,17 +9,20 @@ import { UserModel } from "../../../infrastructure/database/models/User.model";
 import { cloudinaryService } from "../../../infrastructure/services/CloudinaryService";
 import { exchangeRateService } from "../../../infrastructure/services/ExchangeRateService";
 import { generateReceiptPdf } from "../../../shared/utils/receiptGenerator";
+import { getFeeDisplayTitle, getFeeCategoryLabel, getInstallmentDisplayLabel } from "../../../shared/utils/feeDisplay";
 import { logger } from "../../../shared/utils/logger";
 
 export interface CreateFeeInput {
   studentId: string;
   franchiseId: string;
-  feeType: "one_time" | "installment" | "early_bird";
+  feeType: "one_time" | "installment";
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount: number;
   discount?: number;
   promoCode?: string;
   currency?: string;
-  installments: { installmentNumber: number; amount: number; dueDate: string }[];
+  installments: { installmentNumber: number; title?: string; amount: number; dueDate: string }[];
   notes?: string;
 }
 
@@ -45,12 +48,15 @@ function computeOverallStatus(installments: { status: string }[]): string {
 }
 
 export interface UpdateFeeInput {
-  feeType?: "one_time" | "installment" | "early_bird";
+  feeType?: "one_time" | "installment";
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount?: number;
   discount?: number;
   notes?: string;
   installments?: {
     installmentNumber: number;
+    title?: string;
     amount: number;
     dueDate: string;
   }[];
@@ -77,6 +83,8 @@ export class AdminFeesUseCases {
       studentId: input.studentId,
       franchiseId: input.franchiseId,
       feeType: input.feeType,
+      feeTitle: input.feeTitle?.trim() || undefined,
+      feeCategory: input.feeCategory?.trim() || undefined,
       totalAmount: input.totalAmount,
       discount,
       promoCode: input.promoCode,
@@ -86,6 +94,7 @@ export class AdminFeesUseCases {
       createdBy,
       installments: input.installments.map((i) => ({
         installmentNumber: i.installmentNumber,
+        title: i.title?.trim() || undefined,
         amount: i.amount,
         dueDate: new Date(i.dueDate),
         paidAmount: 0,
@@ -150,14 +159,15 @@ export class AdminFeesUseCases {
           const matchingUpdated = input.installments.find(
             (i) => i.installmentNumber === existingInst.installmentNumber,
           );
+          const instLabel = getInstallmentDisplayLabel(fee, existingInst);
           if (!matchingUpdated) {
             throw new BadRequestError(
-              `Installment #${existingInst.installmentNumber} has recorded payments of ${existingInst.paidAmount} and cannot be removed.`,
+              `"${instLabel}" has recorded payments of ${existingInst.paidAmount} and cannot be removed.`,
             );
           }
           if (matchingUpdated.amount < existingInst.paidAmount) {
             throw new BadRequestError(
-              `Installment #${existingInst.installmentNumber} amount (${matchingUpdated.amount}) cannot be less than already paid amount (${existingInst.paidAmount}).`,
+              `"${instLabel}" amount (${matchingUpdated.amount}) cannot be less than already paid amount (${existingInst.paidAmount}).`,
             );
           }
         }
@@ -187,6 +197,7 @@ export class AdminFeesUseCases {
 
         return {
           installmentNumber: item.installmentNumber,
+          title: item.title !== undefined ? (item.title.trim() || undefined) : existing?.title,
           amount: item.amount,
           dueDate,
           paidAmount,
@@ -205,6 +216,12 @@ export class AdminFeesUseCases {
 
     if (input.feeType) {
       fee.feeType = input.feeType;
+    }
+    if (input.feeTitle !== undefined) {
+      fee.feeTitle = input.feeTitle.trim() || undefined;
+    }
+    if (input.feeCategory !== undefined) {
+      fee.feeCategory = input.feeCategory.trim() || undefined;
     }
     if (input.notes !== undefined) {
       fee.notes = input.notes;
@@ -339,6 +356,7 @@ export class AdminFeesUseCases {
       ? ` (Mixed: ${paymentBreakdown.map((b) => `${b.method.toUpperCase()} ${fee.currency || 'INR'} ${b.amount}${b.transactionId ? ` [${b.transactionId}]` : ''}`).join(', ')})`
       : '';
 
+    const instLabel = getInstallmentDisplayLabel(fee, installment);
     fee.auditLog.push({
       action: "record_payment",
       amount: effectiveAmount,
@@ -351,7 +369,7 @@ export class AdminFeesUseCases {
       timestamp: new Date(),
       performedBy: performedBy as any,
       performedByName,
-      details: `Recorded payment of ${fee.currency || 'INR'} ${effectiveAmount}${breakdownText} for installment #${installmentNumber}.`
+      details: `Recorded payment of ${fee.currency || 'INR'} ${effectiveAmount}${breakdownText} for ${instLabel}.`
     });
 
     fee.overallStatus = computeOverallStatus(fee.installments) as typeof fee.overallStatus;
@@ -419,6 +437,7 @@ export class AdminFeesUseCases {
       ? ` (Mixed: ${paymentBreakdown.map((b) => `${b.method.toUpperCase()} ${fee.currency || 'INR'} ${b.amount}${b.transactionId ? ` [${b.transactionId}]` : ''}`).join(', ')})`
       : '';
 
+    const instLabel = getInstallmentDisplayLabel(fee, installment);
     fee.auditLog.push({
       action: "update_payment",
       amount: effectiveAmount,
@@ -431,7 +450,7 @@ export class AdminFeesUseCases {
       timestamp: new Date(),
       performedBy: performedBy as any,
       performedByName,
-      details: `Updated installment #${installmentNumber} payment from ${fee.currency || 'INR'} ${oldAmount} to ${fee.currency || 'INR'} ${effectiveAmount}${breakdownText}.`
+      details: `Updated ${instLabel} payment from ${fee.currency || 'INR'} ${oldAmount} to ${fee.currency || 'INR'} ${effectiveAmount}${breakdownText}.`
     });
 
     fee.overallStatus = computeOverallStatus(fee.installments) as any;
@@ -461,6 +480,7 @@ export class AdminFeesUseCases {
     installment.transactionId = undefined;
     installment.status = "pending";
 
+    const instLabel = getInstallmentDisplayLabel(fee, installment);
     fee.auditLog.push({
       action: "undo_payment",
       amount: 0,
@@ -468,7 +488,7 @@ export class AdminFeesUseCases {
       timestamp: new Date(),
       performedBy: performedBy as any,
       performedByName,
-      details: `Undid payment of INR ${oldAmount} for installment #${installmentNumber}.`
+      details: `Undid payment of INR ${oldAmount} for ${instLabel}.`
     });
 
     fee.overallStatus = computeOverallStatus(fee.installments) as any;
@@ -549,18 +569,21 @@ export class AdminFeesUseCases {
         ],
       }).select("_id").lean();
 
+      const instLabel = getInstallmentDisplayLabel(fee, installment);
       const recipientIds = managerUsers.map((u) => u._id.toString());
       if (recipientIds.length > 0) {
         await notificationService.send({
           userIds: recipientIds,
           type: "system_alert" as any,
           title: "Fee Payment Proof Submitted",
-          body: `${performedByName} submitted payment proof of ${fee.currency || "INR"} ${input.amount} for ${studentName} (Installment #${installmentNumber}). Awaiting verification.`,
+          body: `${performedByName} submitted payment proof of ${fee.currency || "INR"} ${input.amount} for ${studentName} (${instLabel}). Awaiting verification.`,
           data: {
             feeId: fee._id.toString(),
             installmentNumber: String(installmentNumber),
             studentId: fee.studentId?.toString() || "",
             studentName,
+            feeTitle: getFeeDisplayTitle(fee),
+            feeCategory: getFeeCategoryLabel(fee),
             amount: String(input.amount),
             currency: fee.currency || "INR",
             url: `/admin/fees?filter=pending_verification&feeId=${fee._id.toString()}`,
@@ -615,6 +638,7 @@ export class AdminFeesUseCases {
       installment.status = installment.paidAmount >= installment.amount ? "paid" : "partial";
       installment.verificationProof = undefined;
 
+      const instLabel = getInstallmentDisplayLabel(fee, installment);
       fee.auditLog.push({
         action: "verify_payment_approved",
         amount: effectiveAmount,
@@ -626,7 +650,7 @@ export class AdminFeesUseCases {
         timestamp: new Date(),
         performedBy: performedBy as any,
         performedByName,
-        details: `Verified & approved payment proof of ${fee.currency || 'INR'} ${effectiveAmount} for installment #${installmentNumber}.`
+        details: `Verified & approved payment proof of ${fee.currency || 'INR'} ${effectiveAmount} for ${instLabel}.`
       });
 
       fee.overallStatus = computeOverallStatus(fee.installments) as typeof fee.overallStatus;
@@ -642,7 +666,7 @@ export class AdminFeesUseCases {
             userIds: [proofSubmittedBy],
             type: "payment_reminder" as any,
             title: "Payment Proof Approved",
-            body: `Your payment proof of ${fee.currency || 'INR'} ${effectiveAmount} for ${studentName} (Installment #${installmentNumber}) has been approved and verified!`,
+            body: `Your payment proof of ${fee.currency || 'INR'} ${effectiveAmount} for ${studentName} (${instLabel}) has been approved and verified!`,
             data: {
               feeId: fee._id.toString(),
               installmentNumber: String(installmentNumber),
@@ -661,6 +685,7 @@ export class AdminFeesUseCases {
       const reason = input.rejectionReason || "Payment proof could not be verified by academy.";
       installment.verificationProof = undefined;
 
+      const instLabel = getInstallmentDisplayLabel(fee, installment);
       fee.auditLog.push({
         action: "verify_payment_rejected",
         amount: 0,
@@ -668,7 +693,7 @@ export class AdminFeesUseCases {
         timestamp: new Date(),
         performedBy: performedBy as any,
         performedByName,
-        details: `Rejected payment proof for installment #${installmentNumber}. Reason: ${reason}`
+        details: `Rejected payment proof for ${instLabel}. Reason: ${reason}`
       });
 
       fee.overallStatus = computeOverallStatus(fee.installments) as typeof fee.overallStatus;
@@ -682,7 +707,7 @@ export class AdminFeesUseCases {
             userIds: [proofSubmittedBy],
             type: "system_alert" as any,
             title: "Payment Proof Verification Rejected",
-            body: `Payment proof for ${studentName} (Installment #${installmentNumber}) was rejected.${input.rejectionReason ? ` Reason: ${input.rejectionReason}` : ''}`,
+            body: `Payment proof for ${studentName} (${instLabel}) was rejected.${input.rejectionReason ? ` Reason: ${input.rejectionReason}` : ''}`,
             data: {
               feeId: fee._id.toString(),
               installmentNumber: String(installmentNumber),
@@ -739,6 +764,7 @@ export class AdminFeesUseCases {
     const now = new Date();
     const daysUntilDue = Math.ceil((dueDateObj.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
+    const instLabel = getInstallmentDisplayLabel(fee, installment);
     await notificationService.sendFeeDueAlert(
       guardians.map((g) => g._id.toString()),
       studentName,
@@ -753,6 +779,8 @@ export class AdminFeesUseCases {
         studentId: student._id ? student._id.toString() : String(student.id || student),
         feeId: fee._id ? fee._id.toString() : String(fee.id),
         installmentNumber: String(installmentNumber),
+        feeTitle: getFeeDisplayTitle(fee),
+        feeCategory: getFeeCategoryLabel(fee),
       },
       fee.currency || "INR",
     );
@@ -770,7 +798,7 @@ export class AdminFeesUseCases {
       timestamp: new Date(),
       performedBy: performedBy as any,
       performedByName,
-      details: `Sent payment reminder for installment #${installmentNumber} (${fee.currency || "INR"} ${remainingAmount.toLocaleString()}) with ${qrImageUrl ? "payment QR code" : "payment details"}. Total reminders: ${installment.reminderSentCount}.`,
+      details: `Sent payment reminder for ${instLabel} (${fee.currency || "INR"} ${remainingAmount.toLocaleString()}) with ${qrImageUrl ? "payment QR code" : "payment details"}. Total reminders: ${installment.reminderSentCount}.`,
     });
 
     await fee.save();
@@ -809,6 +837,9 @@ export class AdminFeesUseCases {
         academyName,
         studentName,
         installmentNumber,
+        feeTitle: populatedFee ? getFeeDisplayTitle(populatedFee) : undefined,
+        feeCategory: populatedFee ? getFeeCategoryLabel(populatedFee) : undefined,
+        itemLabel: populatedFee ? getInstallmentDisplayLabel(populatedFee, installment) : undefined,
         amountPaid: amountJustPaid,
         totalInstallmentAmount: installment.amount,
         currency: fee.currency,

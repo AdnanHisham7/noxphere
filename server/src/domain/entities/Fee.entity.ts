@@ -21,6 +21,7 @@ export interface VerificationProof {
 
 export interface FeeInstallment {
   installmentNumber: number;
+  title?: string;
   amount: number;
   dueDate: Date;
   paidAmount: number;
@@ -41,6 +42,8 @@ export interface FeeEntity {
   studentId: string;
   franchiseId: string;
   feeType: FeeType;
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount: number;
   currency: string;
   discount: number;

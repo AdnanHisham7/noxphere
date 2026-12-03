@@ -20,12 +20,14 @@ import {
   Compass,
   ChevronRight,
   AlertCircle,
+  Receipt,
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store";
 import {
   useGetGuardianDashboardQuery,
   type GuardianFeeUrgencyItem,
+  type GuardianPaidFeeItem,
   type GuardianDashboardSession,
 } from "../../store/api/guardianApi";
 import {
@@ -37,7 +39,9 @@ import {
 } from "../../components/portal-ui";
 import { getMapsLink } from "../../components/ui";
 import { PayFeeModal } from "./PayFeeModal";
+import { FeeReceiptModal } from "./FeeReceiptModal";
 import { formatCurrency } from "../../utils/currency";
+import { formatPlanTypeLabel } from "../../utils/feeHelpers";
 
 const GuardianDashboardPage: React.FC = () => {
   const user = useSelector((s: RootState) => s.auth.user);
@@ -45,6 +49,8 @@ const GuardianDashboardPage: React.FC = () => {
 
   const [paymentModalFee, setPaymentModalFee] =
     useState<GuardianFeeUrgencyItem | null>(null);
+  const [receiptModalFee, setReceiptModalFee] =
+    useState<GuardianPaidFeeItem | null>(null);
 
   const attendanceByStudent = new Map(
     (data?.todayAttendance ?? []).map((a) => [a.studentId, a.status]),
@@ -54,6 +60,7 @@ const GuardianDashboardPage: React.FC = () => {
   const pendingFees = data?.pendingFees ?? [];
   const upcomingFees = data?.upcomingFees ?? [];
   const verificationPendingFees = data?.verificationPendingFees ?? [];
+  const paidFees = data?.paidFees ?? [];
 
   const [activeSessionTab, setActiveSessionTab] = useState<
     "today" | "tomorrow" | "upcoming" | "completed"
@@ -164,11 +171,11 @@ const GuardianDashboardPage: React.FC = () => {
                         <strong className="text-slate-900 dark:text-white font-semibold">
                           {lateFees[0].studentName}
                         </strong>{" "}
-                        has an overdue milestone of{" "}
+                        has an overdue fee of{" "}
                         <strong className="text-rose-600 dark:text-rose-400 font-bold font-mono">
                           {formatCurrency(lateFees[0].amount, lateFees[0].currency)}
                         </strong>{" "}
-                        (Installment #{lateFees[0].installmentNumber} · overdue by{" "}
+                        ({lateFees[0].itemLabel || lateFees[0].feeTitle || lateFees[0].feeCategory || formatPlanTypeLabel(lateFees[0].feeType)} · overdue by{" "}
                         {Math.abs(lateFees[0].daysDiff || 0)} days).
                       </p>
                     </div>
@@ -606,7 +613,7 @@ const GuardianDashboardPage: React.FC = () => {
               accent={pendingFees.length ? "plasma" : "ion"}
             />
             <NoxStatCard
-              label="Upcoming Installments"
+              label="Upcoming Fees"
               value={upcomingFees.length}
               icon={<Calendar size={16} />}
               accent="ion"
@@ -721,17 +728,22 @@ const GuardianDashboardPage: React.FC = () => {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-orbital text-sm font-bold text-slate-900 dark:text-white truncate">
                                 {fee.studentName}
                               </span>
-                              <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
-                                {fee.feeType.replace("_", " ")}
+                              <span className="text-2xs font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
+                                {fee.feeCategory || formatPlanTypeLabel(fee.feeType)}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                              Installment #{fee.installmentNumber}
+                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-1">
+                              {fee.itemLabel || fee.feeTitle || formatPlanTypeLabel(fee.feeType)}
                             </div>
+                            {fee.notes && (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 italic mt-0.5">
+                                {fee.notes}
+                              </div>
+                            )}
                             <div className="text-xs text-rose-600 dark:text-rose-400 font-mono font-semibold mt-1 flex items-center gap-1.5">
                               <AlertTriangle size={13} />
                               Overdue by {daysOverdue} {daysOverdue === 1 ? "day" : "days"} (Due {new Date(fee.dueDate).toLocaleDateString()})
@@ -797,17 +809,22 @@ const GuardianDashboardPage: React.FC = () => {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-orbital text-sm font-bold text-slate-900 dark:text-white truncate">
                                 {fee.studentName}
                               </span>
-                              <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
-                                {fee.feeType.replace("_", " ")}
+                              <span className="text-2xs font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
+                                {fee.feeCategory || formatPlanTypeLabel(fee.feeType)}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                              Installment #{fee.installmentNumber}
+                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-1">
+                              {fee.itemLabel || fee.feeTitle || formatPlanTypeLabel(fee.feeType)}
                             </div>
+                            {fee.notes && (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 italic mt-0.5">
+                                {fee.notes}
+                              </div>
+                            )}
                             <div className="text-xs text-amber-600 dark:text-amber-400 font-mono mt-1 flex items-center gap-1.5 font-medium">
                               <Clock size={13} />
                               Due {daysLeft === 0 ? "today" : `in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`} ({new Date(fee.dueDate).toLocaleDateString()})
@@ -872,16 +889,16 @@ const GuardianDashboardPage: React.FC = () => {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-orbital text-sm font-bold text-slate-900 dark:text-white truncate">
                                 {fee.studentName}
                               </span>
-                              <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
-                                {fee.feeType.replace("_", " ")}
+                              <span className="text-2xs font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300 font-semibold shrink-0">
+                                {fee.feeCategory || formatPlanTypeLabel(fee.feeType)}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                              Installment #{fee.installmentNumber} · Due {new Date(fee.dueDate).toLocaleDateString()}
+                            <div className="text-xs text-slate-700 dark:text-slate-300 font-medium mt-1">
+                              {fee.itemLabel || fee.feeTitle || formatPlanTypeLabel(fee.feeType)} · Due {new Date(fee.dueDate).toLocaleDateString()}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -904,7 +921,7 @@ const GuardianDashboardPage: React.FC = () => {
               </div>
             )}
 
-            {/* UPCOMING INSTALLMENTS */}
+            {/* UPCOMING FEES */}
             {upcomingFees.length > 0 && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/[0.08] pb-2.5">
@@ -914,7 +931,7 @@ const GuardianDashboardPage: React.FC = () => {
                     </span>
                     <div>
                       <h3 className="font-orbital text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        Upcoming Installments
+                        Upcoming Fees
                         <span className="text-2xs font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-semibold">
                           {upcomingFees.length} Scheduled
                         </span>
@@ -931,24 +948,35 @@ const GuardianDashboardPage: React.FC = () => {
                         className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition-colors"
                       >
                         <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                              {fee.studentName}
+                              {fee.itemLabel || fee.feeTitle || formatPlanTypeLabel(fee.feeType)}
                             </span>
-                            <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400">
-                              {fee.feeType.replace("_", " ")}
+                            <span className="text-2xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300">
+                              {fee.feeCategory || formatPlanTypeLabel(fee.feeType)}
+                            </span>
+                            <span className="text-2xs text-slate-500 font-medium">
+                              · {fee.studentName}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-2">
-                            <span>Installment #{fee.installmentNumber}</span>
-                            <span>·</span>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-2 flex-wrap">
                             <span>Due {new Date(fee.dueDate).toLocaleDateString()}</span>
                             {fee.daysDiff > 0 && (
                               <span className="text-slate-400 font-medium">
                                 (in {fee.daysDiff} days)
                               </span>
                             )}
+                            {(fee.discount ?? 0) > 0 && (
+                              <span className="text-emerald-500">
+                                · Discount {formatCurrency(fee.discount || 0, fee.currency)}
+                              </span>
+                            )}
                           </div>
+                          {fee.notes && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                              {fee.notes}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0">
@@ -975,6 +1003,87 @@ const GuardianDashboardPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* PAID FEES */}
+            {paidFees.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                      <CheckCircle2 size={16} />
+                    </span>
+                    <div>
+                      <h3 className="font-orbital text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        Paid Fees
+                        <span className="text-2xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
+                          {paidFees.length} Settled
+                        </span>
+                      </h3>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="nox-card divide-y divide-slate-100 dark:divide-white/[0.06] overflow-hidden rounded-2xl">
+                  {paidFees.map((fee) => (
+                    <div
+                      key={`paid-${fee.feeId}-${fee.installmentNumber}`}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition-colors"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {fee.itemLabel || fee.feeTitle || formatPlanTypeLabel(fee.feeType)}
+                          </span>
+                          <span className="text-2xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300">
+                            {fee.feeCategory || formatPlanTypeLabel(fee.feeType)}
+                          </span>
+                          <span className="text-2xs text-slate-500 font-medium">
+                            · {fee.studentName}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-2 flex-wrap">
+                          {fee.paidAt && (
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              Paid {new Date(fee.paidAt).toLocaleDateString()}
+                            </span>
+                          )}
+                          {fee.paymentMethod && (
+                            <span className="uppercase">· {fee.paymentMethod}</span>
+                          )}
+                          {fee.transactionId && (
+                            <span>· Ref: {fee.transactionId}</span>
+                          )}
+                        </div>
+                        {fee.notes && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                            {fee.notes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0">
+                        <div className="text-left sm:text-right">
+                          <div className="font-orbital text-base font-bold text-emerald-600 dark:text-emerald-400">
+                            {formatCurrency(fee.paidAmount, fee.currency)}
+                          </div>
+                          <span className="text-2xs font-mono text-emerald-500 font-medium">
+                            Paid
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReceiptModalFee(fee)}
+                          className="nox-btn-secondary text-xs flex items-center gap-1.5 py-1.5 px-3 rounded-xl cursor-pointer"
+                        >
+                          <Receipt size={13} className="text-emerald-500" />
+                          <span>Receipt</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Pay Fee Modal */}
@@ -985,6 +1094,9 @@ const GuardianDashboardPage: React.FC = () => {
               studentId={paymentModalFee.studentId}
               studentName={paymentModalFee.studentName}
               feeType={paymentModalFee.feeType}
+              feeTitle={paymentModalFee.feeTitle}
+              feeCategory={paymentModalFee.feeCategory}
+              itemLabel={paymentModalFee.itemLabel}
               amount={paymentModalFee.amount}
               dueDate={paymentModalFee.dueDate}
               currency={paymentModalFee.currency}
@@ -992,6 +1104,26 @@ const GuardianDashboardPage: React.FC = () => {
               onSuccess={() => {
                 refetch();
               }}
+            />
+          )}
+
+          {/* Receipt Modal for Paid Fees */}
+          {receiptModalFee && (
+            <FeeReceiptModal
+              studentName={receiptModalFee.studentName}
+              feeType={receiptModalFee.feeType}
+              feeTitle={receiptModalFee.feeTitle}
+              feeCategory={receiptModalFee.feeCategory}
+              itemLabel={receiptModalFee.itemLabel}
+              installmentNumber={receiptModalFee.installmentNumber}
+              amountPaid={receiptModalFee.paidAmount}
+              totalAmount={receiptModalFee.amount}
+              currency={receiptModalFee.currency || "INR"}
+              paymentMethod={receiptModalFee.paymentMethod}
+              transactionId={receiptModalFee.transactionId}
+              paidAt={receiptModalFee.paidAt}
+              receiptUrl={receiptModalFee.receiptUrl}
+              onClose={() => setReceiptModalFee(null)}
             />
           )}
         </>

@@ -16,6 +16,7 @@ import { AcademyModel } from '../database/models/Academy.model';
 import { StudentModel } from '../database/models/Student.model';
 import { FeeModel } from '../database/models/Fee.model';
 import { UserModel } from '../database/models/User.model';
+import { getFeeDisplayTitle, getFeeCategoryLabel, getInstallmentDisplayLabel } from '../../shared/utils/feeDisplay';
 
 // ─── Queues ───────────────────────────────────────────────────────────────────
 const sessionReminderQueue = new Queue('session-reminders', config.redis.url);
@@ -120,6 +121,8 @@ feeReminderQueue.process(async (job) => {
         studentId: student._id ? student._id.toString() : String(student.id || student),
         feeId: fee._id ? fee._id.toString() : String(fee.id),
         installmentNumber: String(installmentNumber),
+        feeTitle: getFeeDisplayTitle(fee),
+        feeCategory: getFeeCategoryLabel(fee),
       },
       (fee as any).currency || 'INR',
     );
@@ -128,7 +131,7 @@ feeReminderQueue.process(async (job) => {
     installment.lastReminderAt = new Date();
     await fee.save();
 
-    logger.info(`[Scheduler] Fee due-soon alert sent for student ${student.firstName} ${student.lastName} (Installment #${installmentNumber}, due in ${daysUntilDue} days)`);
+    logger.info(`[Scheduler] Fee due-soon alert sent for student ${student.firstName} ${student.lastName} (${getInstallmentDisplayLabel(fee, installment)}, due in ${daysUntilDue} days)`);
   } catch (err) {
     logger.error('[Scheduler] Fee reminder error:', err);
     throw err;
@@ -334,6 +337,8 @@ export class SchedulerService {
                   studentId: student._id ? student._id.toString() : String(student.id || student),
                   feeId: fee._id ? fee._id.toString() : String(fee.id),
                   installmentNumber: String(inst.installmentNumber),
+                  feeTitle: getFeeDisplayTitle(fee),
+                  feeCategory: getFeeCategoryLabel(fee),
                 },
                 (fee as any).currency || 'INR',
               );
@@ -344,7 +349,7 @@ export class SchedulerService {
               sentCount++;
 
               logger.info(
-                `[Scheduler] Automated due-soon alert sent for ${studentName} (Installment #${inst.installmentNumber}, due in ${daysUntilDue} days)`
+                `[Scheduler] Automated due-soon alert sent for ${studentName} (${getInstallmentDisplayLabel(fee, inst)}, due in ${daysUntilDue} days)`
               );
             } catch (alertErr) {
               logger.error(`[Scheduler] Failed to send automated due-soon alert for fee ${fee._id}:`, alertErr);

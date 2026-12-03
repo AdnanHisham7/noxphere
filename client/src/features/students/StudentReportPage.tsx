@@ -29,6 +29,11 @@ import {
 import { Button, Skeleton } from "../../components/ui";
 import { useGetStudentReportQuery } from "../../store/api/studentsApi";
 import { useCurrency } from "../../hooks/useCurrency";
+import {
+  getFeeDisplayTitle,
+  getFeeCategoryLabel,
+  getInstallmentDisplayLabel,
+} from "../../utils/feeHelpers";
 
 type ReportPeriod = "daily" | "monthly" | "yearly" | "all";
 
@@ -690,9 +695,14 @@ const StudentReportPage: React.FC = () => {
               {periodFees.map((fee: any) => (
                 <div key={fee._id} className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/40">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs font-bold capitalize text-slate-800">
-                      {fee.feeType?.replace("_", " ") || "Academy Fee"}
-                    </p>
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        {getFeeDisplayTitle(fee)}
+                      </p>
+                      <p className="text-3xs text-slate-500">
+                        {getFeeCategoryLabel(fee)}
+                      </p>
+                    </div>
                     <span
                       className={`text-3xs font-mono font-bold uppercase px-2 py-0.5 rounded ${
                         fee.overallStatus === "paid"
@@ -709,7 +719,7 @@ const StudentReportPage: React.FC = () => {
                       className="flex justify-between text-2xs text-slate-600 py-1 border-t border-slate-100"
                     >
                       <span>
-                        Installment {inst.installmentNumber} · Due:{" "}
+                        {getInstallmentDisplayLabel(fee, inst)} · Due:{" "}
                         {new Date(inst.dueDate).toLocaleDateString("en-IN")}
                       </span>
                       <span className="font-mono font-medium">

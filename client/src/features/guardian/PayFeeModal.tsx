@@ -22,6 +22,7 @@ import {
 import { NoxSkeleton } from "../../components/portal-ui";
 import { Select } from "../../components/ui";
 import { getCurrencySymbol, formatCurrency } from "../../utils/currency";
+import { formatPlanTypeLabel } from "../../utils/feeHelpers";
 
 interface PayFeeModalProps {
   feeId: string;
@@ -29,6 +30,9 @@ interface PayFeeModalProps {
   studentId: string;
   studentName?: string;
   feeType?: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  itemLabel?: string;
   amount: number;
   dueDate?: string;
   currency?: string;
@@ -42,6 +46,9 @@ export const PayFeeModal: React.FC<PayFeeModalProps> = ({
   studentId,
   studentName,
   feeType,
+  feeTitle,
+  feeCategory,
+  itemLabel,
   amount,
   dueDate,
   currency = "INR",
@@ -149,7 +156,7 @@ export const PayFeeModal: React.FC<PayFeeModalProps> = ({
                 Submit Fee Payment
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Installment #{installmentNumber} · {config?.academyName || "Academy Office"}
+                {itemLabel || feeTitle || feeCategory || "Fee Payment"} · {config?.academyName || "Academy Office"}
               </p>
             </div>
           </div>
@@ -166,10 +173,15 @@ export const PayFeeModal: React.FC<PayFeeModalProps> = ({
           {/* Fee Summary Banner */}
           <div className="bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-volt-600 dark:text-volt-400 uppercase tracking-wider">
-                  {feeType?.replace("_", " ") || "Tuition Fee"}
+                  {feeCategory || formatPlanTypeLabel(feeType)}
                 </span>
+                {feeTitle && feeTitle !== feeCategory && (
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    · {feeTitle}
+                  </span>
+                )}
                 {studentName && (
                   <span className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1 font-medium">
                     <User size={12} /> {studentName}

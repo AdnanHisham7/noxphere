@@ -32,6 +32,7 @@ export interface VerificationProof {
 
 export interface FeeInstallment {
   installmentNumber: number;
+  title?: string;
   amount: number;
   dueDate: string;
   paidAmount: number;
@@ -52,6 +53,8 @@ export interface AdminFeeRecord {
   _id: string;
   studentId: { _id: string; firstName: string; lastName: string; photo?: string };
   feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount: number;
   finalAmount: number;
   currency?: string;
@@ -66,21 +69,26 @@ export interface AdminFeeRecord {
 export interface CreateFeeBody {
   studentId: string;
   franchiseId: string;
-  feeType: "one_time" | "installment" | "early_bird";
+  feeType: "one_time" | "installment";
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount: number;
   discount?: number;
   currency?: string;
-  installments: { installmentNumber: number; amount: number; dueDate: string }[];
+  installments: { installmentNumber: number; title?: string; amount: number; dueDate: string }[];
   notes?: string;
 }
 
 export interface UpdateFeeBody {
-  feeType?: "one_time" | "installment" | "early_bird";
+  feeType?: "one_time" | "installment";
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount?: number;
   discount?: number;
   notes?: string;
   installments?: {
     installmentNumber: number;
+    title?: string;
     amount: number;
     dueDate: string;
   }[];
@@ -96,7 +104,7 @@ export const adminFeesApi = baseApi.injectEndpoints({
     createFee: builder.mutation<AdminFeeRecord, CreateFeeBody>({
       query: (body) => ({ url: "/fees", method: "POST", body }),
       transformResponse: (res: { data: AdminFeeRecord }) => res.data,
-      invalidatesTags: ["Fee"],
+      invalidatesTags: ["Fee", "Student"],
     }),
     updateFee: builder.mutation<AdminFeeRecord, { id: string; body: UpdateFeeBody }>({
       query: ({ id, body }) => ({ url: `/fees/${id}`, method: "PUT", body }),

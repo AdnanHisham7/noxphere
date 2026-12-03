@@ -2,7 +2,15 @@ import React, { useState, useEffect, useMemo } from "react";
 import { clsx } from "clsx";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { Plus, Users, Trash2, Swords, FileSpreadsheet, CalendarDays, Building2 } from "lucide-react";
+import {
+  Plus,
+  Users,
+  Trash2,
+  Swords,
+  FileSpreadsheet,
+  CalendarDays,
+  Building2,
+} from "lucide-react";
 import { toast } from "react-hot-toast";
 import { RootState } from "../../store";
 import { TeamReportModal } from "./TeamReportModal";
@@ -47,7 +55,9 @@ const TeamsPage: React.FC = () => {
   const navigate = useNavigate();
   const franchiseId = useCurrentFranchiseId();
   const academyId = useCurrentAcademyId();
-  const isFranchiseManager = (user?.role === "manager" || user?.role === "operational_manager") && !!user?.franchiseId;
+  const isFranchiseManager =
+    (user?.role === "manager" || user?.role === "operational_manager") &&
+    !!user?.franchiseId;
   const canManage =
     user?.role === "manager" ||
     user?.role === "operational_manager" ||
@@ -59,15 +69,12 @@ const TeamsPage: React.FC = () => {
   );
   const currentFranchise = franchises?.find((f) => f.id === franchiseId);
 
-  const {
-    currentData,
-    isLoading,
-    isFetching,
-    isError,
-  } = useListTeamsQuery(
+  const { currentData, isLoading, isFetching, isError } = useListTeamsQuery(
     franchiseId
       ? { franchiseId }
-      : (academyId ? { academyId } : { academyId: "" }),
+      : academyId
+        ? { academyId }
+        : { academyId: "" },
     { skip: !academyId && !franchiseId },
   );
 
@@ -99,7 +106,11 @@ const TeamsPage: React.FC = () => {
     skip: !academyId,
   });
   const { data: existingAgeCategories = [] } = useGetAgeCategoriesQuery(
-    academyId ? { academyId } : (franchiseId ? { franchiseId } : { academyId: "" }),
+    academyId
+      ? { academyId }
+      : franchiseId
+        ? { franchiseId }
+        : { academyId: "" },
     { skip: !academyId && !franchiseId },
   );
   const categories = Array.from(
@@ -139,7 +150,9 @@ const TeamsPage: React.FC = () => {
     setAgeGroup("");
     setTeamFormat("11s");
     setCoachId("");
-    setCreateFranchiseId(franchiseId || (franchises && franchises[0]?.id) || "");
+    setCreateFranchiseId(
+      franchiseId || (franchises && franchises[0]?.id) || "",
+    );
     setLogoUrl(undefined);
     setBannerUrl(undefined);
     setPrimaryColor("#1f2937");
@@ -204,8 +217,16 @@ const TeamsPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
-        eyebrow={currentFranchise ? `${currentFranchise.name} • Branch Teams` : "Academy Squads"}
-        title={currentFranchise ? `${currentFranchise.name} Teams` : "All Academy Teams"}
+        eyebrow={
+          currentFranchise
+            ? `${currentFranchise.name} • Branch Teams`
+            : "Academy Squads"
+        }
+        title={
+          currentFranchise
+            ? `${currentFranchise.name} Teams`
+            : "All Academy Teams"
+        }
         subtitle={
           currentFranchise
             ? `Showing teams managed under ${currentFranchise.name}. You can add players from this or any other branch to these squads.`
@@ -246,7 +267,11 @@ const TeamsPage: React.FC = () => {
       {!showLoading && !isError && teams.length === 0 && (
         <EmptyState
           icon={<Users size={28} />}
-          title={currentFranchise ? `No teams in ${currentFranchise.name} yet` : "No teams yet"}
+          title={
+            currentFranchise
+              ? `No teams in ${currentFranchise.name} yet`
+              : "No teams yet"
+          }
           description={
             currentFranchise
               ? `Create a team under ${currentFranchise.name} to start building squads and assigning coaches and players.`
@@ -277,150 +302,168 @@ const TeamsPage: React.FC = () => {
               (team as any).coachId?.toString() ||
               (typeof team.coach === "string" ? team.coach : "") ||
               (typeof (team as any).coachId === "object"
-                ? ((team as any).coachId?._id?.toString() || (team as any).coachId?.id?.toString() || "")
+                ? (team as any).coachId?._id?.toString() ||
+                  (team as any).coachId?.id?.toString() ||
+                  ""
                 : "");
-            const isTeamCoach = !!currentUserId && teamCoachId === currentUserId;
+            const isTeamCoach =
+              !!currentUserId && teamCoachId === currentUserId;
             const canSchedule = canManage || isTeamCoach;
             const canManageTeam = canManage || isTeamCoach;
             return (
               <Card key={team.id} className="p-0 flex flex-col overflow-hidden">
-              <div
-                className="h-14 w-full relative"
-                style={{
-                  backgroundImage: `linear-gradient(135deg, ${team.primaryColor ?? "#1f2937"}, ${team.secondaryColor ?? "#334155"})`,
-                }}
-              >
-                {team.bannerUrl && (
-                  <img
-                    src={team.bannerUrl}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover opacity-70"
-                  />
-                )}
-              </div>
-              <div className="p-5 flex flex-col flex-1 -mt-2">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    {team.logoUrl ? (
-                      <img
-                        src={team.logoUrl}
-                        alt={`${team.name} logo`}
-                        className="w-12 h-12 rounded-lg object-cover border-2 border-pitch-900 bg-pitch-900 shrink-0"
-                      />
-                    ) : (
-                      <div
-                        className="w-12 h-12 rounded-lg border-2 border-pitch-900 shrink-0 flex items-center justify-center"
-                        style={{
-                          backgroundImage: `linear-gradient(135deg, ${team.primaryColor ?? "#1f2937"}, ${team.secondaryColor ?? "#334155"})`,
-                        }}
-                      >
-                        <Users size={18} className="text-white/70" />
-                      </div>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="font-display font-bold text-slate-900 dark:text-white uppercase tracking-wide leading-tight">
-                          {team.name}
-                        </h3>
-                        {team.franchise?.name ? (
-                          <Badge variant="yellow" size="sm" className="truncate max-w-[140px]" title={`Branch: ${team.franchise.name}`}>
-                            <Building2 size={10} className="mr-1 inline shrink-0" />
-                            {team.franchise.name}
-                          </Badge>
-                        ) : (
-                          <Badge variant="green" size="sm">
-                            ACADEMY-WIDE
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <Badge variant="blue">{team.ageGroup}</Badge>
-                        <Badge variant="yellow" size="sm" className="font-mono font-bold">
-                          {team.teamFormat || "11s"}
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                  {canManage && (
-                    <button
-                      onClick={() => handleDelete(team.id, team.name)}
-                      className="text-slate-500 hover:text-ember-400 transition-colors p-1"
-                      aria-label="Delete team"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                <div
+                  className="h-14 w-full relative"
+                  style={{
+                    backgroundImage: `linear-gradient(135deg, ${team.primaryColor ?? "#1f2937"}, ${team.secondaryColor ?? "#334155"})`,
+                  }}
+                >
+                  {team.bannerUrl && (
+                    <img
+                      src={team.bannerUrl}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover opacity-70"
+                    />
                   )}
                 </div>
-                <p className="text-sm text-slate-400 mt-3">
-                  Coach:{" "}
-                  {team.coach
-                    ? `${team.coach.firstName} ${team.coach.lastName}`
-                    : "No coach assigned"}
-                </p>
-                {canManage && (
-                  <Select
-                    value={team.coach?._id ?? ""}
-                    onChange={(e) => handleAssignCoach(team.id, e.target.value)}
-                    className="!text-xs"
-                    wrapperClassName="mt-2"
-                  >
-                    <option value="">No coach assigned</option>
-                    {coaches.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.firstName} {c.lastName}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-                <div className="mt-4 flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-xs text-slate-500 font-mono">
-                    {team.studentCount} {team.studentCount === 1 ? "player" : "players"}
-                  </span>
-                  <div className="flex items-center flex-wrap gap-2 sm:gap-3">
+                <div className="p-5 flex flex-col flex-1 -mt-2">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      {team.logoUrl ? (
+                        <img
+                          src={team.logoUrl}
+                          alt={`${team.name} logo`}
+                          className="w-12 h-12 rounded-lg object-cover border-2 border-pitch-900 bg-pitch-900 shrink-0"
+                        />
+                      ) : (
+                        <div
+                          className="w-12 h-12 rounded-lg border-2 border-pitch-900 shrink-0 flex items-center justify-center"
+                          style={{
+                            backgroundImage: `linear-gradient(135deg, ${team.primaryColor ?? "#1f2937"}, ${team.secondaryColor ?? "#334155"})`,
+                          }}
+                        >
+                          <Users size={18} className="text-white/70" />
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h3 className="font-display font-bold text-slate-900 dark:text-white uppercase tracking-wide leading-tight">
+                            {team.name}
+                          </h3>
+                          {team.franchise?.name ? (
+                            <Badge
+                              variant="yellow"
+                              size="sm"
+                              className="truncate max-w-[140px]"
+                              title={`Branch: ${team.franchise.name}`}
+                            >
+                              <Building2
+                                size={10}
+                                className="mr-1 inline shrink-0"
+                              />
+                              {team.franchise.name}
+                            </Badge>
+                          ) : (
+                            <Badge variant="green" size="sm">
+                              ACADEMY-WIDE
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <Badge variant="blue">{team.ageGroup}</Badge>
+                          <Badge
+                            variant="yellow"
+                            size="sm"
+                            className="font-mono font-bold"
+                          >
+                            {team.teamFormat || "11s"}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
                     {canManage && (
                       <button
-                        onClick={() => setBrandingTeamId(team.id)}
-                        className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                        onClick={() => handleDelete(team.id, team.name)}
+                        className="text-slate-500 hover:text-ember-400 transition-colors p-1"
+                        aria-label="Delete team"
                       >
-                        Edit
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setSelectedTeamId(team.id)}
-                      className="text-xs text-volt-400 hover:text-volt-300 transition-colors"
-                    >
-                      View roster →
-                    </button>
-                    {canSchedule && (
-                      <button
-                        onClick={() => setScheduleEventTeam(team)}
-                        className="text-xs flex items-center gap-1 text-volt-600 dark:text-volt-400 hover:text-volt-500 font-medium transition-colors"
-                        title="Schedule a match or squad training"
-                      >
-                        <CalendarDays size={12} /> Schedule
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setReportTeamId(team.id)}
-                      className="text-xs flex items-center gap-1 text-emerald-500 hover:text-emerald-400 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors font-medium"
-                      title="Generate official squad report and formation"
-                    >
-                      <FileSpreadsheet size={12} /> Report
-                    </button>
-                    {canManageTeam && (
-                      <button
-                        onClick={() => navigate(`/teams/${team.id}/manage`)}
-                        className="text-xs flex items-center gap-1 text-cyan-400 hover:text-cyan-300 transition-colors"
-                      >
-                        <Swords size={12} /> Manage team
+                        <Trash2 size={15} />
                       </button>
                     )}
                   </div>
+                  <p className="text-sm text-slate-400 mt-3">
+                    Coach:{" "}
+                    {team.coach
+                      ? `${team.coach.firstName} ${team.coach.lastName}`
+                      : "No coach assigned"}
+                  </p>
+                  {canManage && (
+                    <Select
+                      value={team.coach?._id ?? ""}
+                      onChange={(e) =>
+                        handleAssignCoach(team.id, e.target.value)
+                      }
+                      className="!text-xs"
+                      wrapperClassName="mt-2"
+                    >
+                      <option value="">No coach assigned</option>
+                      {coaches.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.firstName} {c.lastName}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                  <div className="mt-4 flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs text-slate-500 font-mono">
+                      {team.studentCount}{" "}
+                      {team.studentCount === 1 ? "player" : "players"}
+                    </span>
+                    <div className="flex items-center flex-wrap gap-2 sm:gap-3">
+                      {canManage && (
+                        <button
+                          onClick={() => setBrandingTeamId(team.id)}
+                          className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setSelectedTeamId(team.id)}
+                        className="text-xs text-volt-400 hover:text-volt-300 transition-colors"
+                      >
+                        View roster →
+                      </button>
+                      {canSchedule && (
+                        <button
+                          onClick={() => setScheduleEventTeam(team)}
+                          className="text-xs flex items-center gap-1 text-volt-600 dark:text-volt-400 hover:text-volt-500 font-medium transition-colors"
+                          title="Schedule a match or squad training"
+                        >
+                          <CalendarDays size={12} /> Schedule
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setReportTeamId(team.id)}
+                        className="text-xs flex items-center gap-1 text-emerald-500 hover:text-emerald-400 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors font-medium"
+                        title="Generate official squad report and formation"
+                      >
+                        <FileSpreadsheet size={12} /> Report
+                      </button>
+                      {canManageTeam && (
+                        <button
+                          onClick={() => navigate(`/teams/${team.id}/manage`)}
+                          className="text-xs flex items-center gap-1 text-cyan-400 hover:text-cyan-300 transition-colors"
+                        >
+                          <Swords size={12} /> Manage team
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          );
-        })}
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -445,7 +488,9 @@ const TeamsPage: React.FC = () => {
             required
             helperText="Teams are organized under branches. You can still add players from any branch in the academy to this team's squad."
           >
-            <option value="" disabled>Select a branch</option>
+            <option value="" disabled>
+              Select a branch
+            </option>
             {(franchises ?? []).map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
@@ -457,7 +502,11 @@ const TeamsPage: React.FC = () => {
             value={ageGroup}
             onChange={(e) => setAgeGroup(e.target.value)}
             required
-            helperText={categories.length === 0 ? "Add categories from Settings first." : undefined}
+            helperText={
+              categories.length === 0
+                ? "Add categories from Settings first."
+                : undefined
+            }
           >
             <option value="" disabled>
               {categories.length === 0
@@ -476,13 +525,21 @@ const TeamsPage: React.FC = () => {
             onChange={(e) => setTeamFormat(e.target.value)}
             className="font-mono text-xs"
           >
-            <option value="5s">5s — 5-a-side (Futsal / Turf / 5 on Pitch)</option>
+            <option value="5s">
+              5s — 5-a-side (Futsal / Turf / 5 on Pitch)
+            </option>
             <option value="6s">6s — 6-a-side (Turf / 6 on Pitch)</option>
-            <option value="7s">7s — 7-a-side (Mini Football / 7 on Pitch)</option>
+            <option value="7s">
+              7s — 7-a-side (Mini Football / 7 on Pitch)
+            </option>
             <option value="8s">8s — 8-a-side (8 on Pitch)</option>
-            <option value="9s">9s — 9-a-side (Youth Academy / 9 on Pitch)</option>
+            <option value="9s">
+              9s — 9-a-side (Youth Academy / 9 on Pitch)
+            </option>
             <option value="10s">10s — 10-a-side (10 on Pitch)</option>
-            <option value="11s">11s — 11-a-side (Full Regulation / 11 on Pitch)</option>
+            <option value="11s">
+              11s — 11-a-side (Full Regulation / 11 on Pitch)
+            </option>
           </Select>
           <Select
             label="Coach (optional)"
@@ -596,10 +653,10 @@ const TeamsPage: React.FC = () => {
   );
 };
 
-export const TeamRosterModal: React.FC<{ teamId: string; onClose: () => void }> = ({
-  teamId,
-  onClose,
-}) => {
+export const TeamRosterModal: React.FC<{
+  teamId: string;
+  onClose: () => void;
+}> = ({ teamId, onClose }) => {
   const { user } = useSelector((s: RootState) => s.auth);
   const currentAcademyId = useCurrentAcademyId();
   const { data: team, isLoading: teamLoading } = useGetTeamByIdQuery(teamId);
@@ -644,7 +701,9 @@ export const TeamRosterModal: React.FC<{ teamId: string; onClose: () => void }> 
     useGetStudentsQuery(
       {
         franchiseId: selectedFranchiseId || undefined,
-        academyId: !selectedFranchiseId ? (currentAcademyId ?? undefined) : undefined,
+        academyId: !selectedFranchiseId
+          ? (currentAcademyId ?? undefined)
+          : undefined,
         search: search || undefined,
         ageGroup: selectedAgeGroup || undefined,
         limit: 100,
@@ -718,7 +777,8 @@ export const TeamRosterModal: React.FC<{ teamId: string; onClose: () => void }> 
               {team.students.length === 0 ? (
                 <div className="h-full flex items-center justify-center border border-dashed border-slate-200 dark:border-white/10 rounded-lg p-5">
                   <p className="text-xs text-slate-500 text-center italic">
-                    No players in this squad yet. Select a branch and add players from the right.
+                    No players in this squad yet. Select a branch and add
+                    players from the right.
                   </p>
                 </div>
               ) : (
@@ -742,12 +802,14 @@ export const TeamRosterModal: React.FC<{ teamId: string; onClose: () => void }> 
                         )}
                       </div>
                       <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                        {s.position || "Player"} · {s.attendancePercentage}% attendance
-                        {Array.isArray((s as any).teamIds) && (s as any).teamIds.length > 1 && (
-                          <span className="text-volt-600 dark:text-volt-400 font-semibold ml-1.5">
-                            · In {(s as any).teamIds.length} squads
-                          </span>
-                        )}
+                        {s.position || "Player"} · {s.attendancePercentage}%
+                        attendance
+                        {Array.isArray((s as any).teamIds) &&
+                          (s as any).teamIds.length > 1 && (
+                            <span className="text-volt-600 dark:text-volt-400 font-semibold ml-1.5">
+                              · In {(s as any).teamIds.length} squads
+                            </span>
+                          )}
                       </p>
                     </div>
                     {canManage && (
@@ -858,13 +920,20 @@ export const TeamRosterModal: React.FC<{ teamId: string; onClose: () => void }> 
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        <span className="text-[10px] text-slate-500">{s.ageGroup}</span>
+                        <span className="text-[10px] text-slate-500">
+                          {s.ageGroup}
+                        </span>
                         {s.teamId || (s.teamIds && s.teamIds.length > 0) ? (
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono font-medium">
-                            In {s.teamIds && s.teamIds.length > 1 ? `${s.teamIds.length} squads` : "1 squad"}
+                            In{" "}
+                            {s.teamIds && s.teamIds.length > 1
+                              ? `${s.teamIds.length} squads`
+                              : "1 squad"}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-slate-400 font-mono">Unassigned</span>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            Unassigned
+                          </span>
                         )}
                       </div>
                     </div>
@@ -1044,4 +1113,3 @@ const TeamBrandingModal: React.FC<{
     </Modal>
   );
 };
-

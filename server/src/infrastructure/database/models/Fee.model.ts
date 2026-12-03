@@ -26,6 +26,8 @@ export interface FeeDocument extends Document {
   studentId: mongoose.Types.ObjectId;
   franchiseId: mongoose.Types.ObjectId;
   feeType: string;
+  feeTitle?: string;
+  feeCategory?: string;
   totalAmount: number;
   currency: string;
   discount: number;
@@ -33,6 +35,7 @@ export interface FeeDocument extends Document {
   finalAmount: number;
   installments: {
     installmentNumber: number;
+    title?: string;
     amount: number;
     dueDate: Date;
     paidAmount: number;
@@ -66,6 +69,7 @@ export interface FeeDocument extends Document {
 
 const InstallmentSchema = new Schema({
   installmentNumber: { type: Number, required: true },
+  title: { type: String, trim: true },
   amount: { type: Number, required: true },
   dueDate: { type: Date, required: true },
   paidAmount: { type: Number, default: 0 },
@@ -130,6 +134,8 @@ const FeeSchema = new Schema<FeeDocument>(
     studentId: { type: Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
     franchiseId: { type: Schema.Types.ObjectId, ref: 'Franchise', required: true, index: true },
     feeType: { type: String, enum: ['one_time', 'installment', 'early_bird'], required: true },
+    feeTitle: { type: String, trim: true },
+    feeCategory: { type: String, trim: true },
     totalAmount: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
     discount: { type: Number, default: 0 },

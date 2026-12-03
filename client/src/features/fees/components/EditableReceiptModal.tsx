@@ -30,6 +30,7 @@ export interface VectorReceiptParams {
   paymentMethod: string;
   transactionId?: string;
   itemDescription: string;
+  feeSubtitle?: string;
   installmentNumber: number;
   totalAmount: number;
   amountPaid: number;
@@ -126,7 +127,7 @@ export function generateVectorReceiptPdf(params: VectorReceiptParams) {
   doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  doc.text(`Installment #${params.installmentNumber} Payment`, margin + 15, yPos + 51);
+  doc.text(params.feeSubtitle || params.itemDescription, margin + 15, yPos + 51, { maxWidth: 190 });
 
   // Column 2: Payment Method
   const col2X = margin + 215;
@@ -262,7 +263,7 @@ export function generateVectorReceiptPdf(params: VectorReceiptParams) {
   doc.setTextColor(textMuted[0], textMuted[1], textMuted[2]);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  doc.text("Total Installment Cost:", summaryX + 15, yPos + 18);
+  doc.text("Total Scheduled Amount:", summaryX + 15, yPos + 18);
   doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
   doc.setFont("helvetica", "bold");
   doc.text(
@@ -366,6 +367,9 @@ export interface EditableReceiptModalProps {
   academyName?: string;
   studentName: string;
   feeType?: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  itemLabel?: string;
   installmentNumber: number;
   amountPaid: number;
   totalAmount: number;
@@ -382,7 +386,10 @@ export interface EditableReceiptModalProps {
 export const EditableReceiptModal: React.FC<EditableReceiptModalProps> = ({
   academyName = "Noxphere Athletic Academy",
   studentName,
-  feeType = "Tuition & Training Fee",
+  feeType,
+  feeTitle,
+  feeCategory,
+  itemLabel,
   installmentNumber,
   amountPaid,
   totalAmount,
@@ -395,6 +402,12 @@ export const EditableReceiptModal: React.FC<EditableReceiptModalProps> = ({
   branchName,
   onClose,
 }) => {
+  const defaultItemDesc =
+    itemLabel ||
+    feeTitle ||
+    feeCategory ||
+    (feeType ? feeType.replace(/_/g, " ") : "Academy Fee");
+  const feeSubtitle = [feeTitle, feeCategory].filter(Boolean).join(" · ") || defaultItemDesc;
   const initialDate = paidAt ? new Date(paidAt) : new Date();
   const defaultReceiptNo =
     receiptNumber ||
@@ -425,9 +438,7 @@ export const EditableReceiptModal: React.FC<EditableReceiptModalProps> = ({
   );
   const [formPaymentMethod, setFormPaymentMethod] = useState<string>(paymentMethod || "Cash");
   const [formTransactionId, setFormTransactionId] = useState<string>(transactionId || "");
-  const [formItemDescription, setFormItemDescription] = useState<string>(
-    `${feeType.replace("_", " ")} - Installment #${installmentNumber}`
-  );
+  const [formItemDescription, setFormItemDescription] = useState<string>(defaultItemDesc);
   const [formTotalAmount, setFormTotalAmount] = useState<number>(totalAmount);
   const [formAmountPaid, setFormAmountPaid] = useState<number>(amountPaid);
   const [formCurrency, setFormCurrency] = useState<string>(currency);
@@ -466,9 +477,7 @@ export const EditableReceiptModal: React.FC<EditableReceiptModalProps> = ({
     );
     setFormPaymentMethod(paymentMethod || "Cash");
     setFormTransactionId(transactionId || "");
-    setFormItemDescription(
-      `${feeType.replace("_", " ")} - Installment #${installmentNumber}`
-    );
+    setFormItemDescription(defaultItemDesc);
     setFormTotalAmount(totalAmount);
     setFormAmountPaid(amountPaid);
     setFormCurrency(currency);
@@ -497,6 +506,7 @@ export const EditableReceiptModal: React.FC<EditableReceiptModalProps> = ({
         paymentMethod: formPaymentMethod,
         transactionId: formTransactionId,
         itemDescription: formItemDescription,
+        feeSubtitle,
         installmentNumber,
         totalAmount: formTotalAmount,
         amountPaid: formAmountPaid,
@@ -716,7 +726,7 @@ export const EditableReceiptModal: React.FC<EditableReceiptModalProps> = ({
                     </div>
                   )}
                   <p className="text-xs text-[#64748b]">
-                    Installment #{installmentNumber} Payment
+                    {feeSubtitle}
                   </p>
                 </div>
 

@@ -32,6 +32,12 @@ import QRCode from "react-qr-code";
 import { PayFeeModal } from "./PayFeeModal";
 import { FeeReceiptModal } from "./FeeReceiptModal";
 import { formatCurrency } from "../../utils/currency";
+import {
+  getFeeDisplayTitle,
+  getFeeCategoryLabel,
+  getInstallmentDisplayLabel,
+  formatPlanTypeLabel,
+} from "../../utils/feeHelpers";
 import { computeMajorAndSubmetricSkills } from "../students/skillMetricsHelper";
 import {
   useGetChildProfileQuery,
@@ -935,6 +941,9 @@ const FeesTab: React.FC<{ studentId: string; studentName?: string }> = ({
     amount: number;
     dueDate: string;
     feeType: string;
+    feeTitle?: string;
+    feeCategory?: string;
+    itemLabel?: string;
     currency?: string;
   } | null>(null);
 
@@ -1064,13 +1073,33 @@ const FeesTab: React.FC<{ studentId: string; studentName?: string }> = ({
               >
                 <div className="flex items-center justify-between border-b border-pitch-200/50 dark:border-white/[0.06] pb-3">
                   <div>
-                    <div className="font-orbital text-sm font-semibold text-nox-high capitalize">
-                      {fee.feeType.replace("_", " ")}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-orbital text-sm font-semibold text-nox-high">
+                        {getFeeDisplayTitle(fee)}
+                      </span>
+                      <span className="text-2xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-semibold">
+                        {getFeeCategoryLabel(fee)}
+                      </span>
+                      <span className="text-2xs font-mono text-nox-low">
+                        {formatPlanTypeLabel(fee.feeType)}
+                      </span>
                     </div>
-                    <div className="text-xs text-nox-low font-mono mt-0.5">
-                      {formatCurrency(fee.finalAmount, feeCurrency)} total ·{" "}
-                      {fee.installments.length} installment{fee.installments.length === 1 ? "" : "s"}
+                    <div className="text-xs text-nox-low font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>{formatCurrency(fee.finalAmount, feeCurrency)} total</span>
+                      {(fee.discount ?? 0) > 0 && (
+                        <span className="text-emerald-500">
+                          · Discount: {formatCurrency(fee.discount || 0, feeCurrency)}
+                        </span>
+                      )}
+                      {fee.installments.length > 1 && (
+                        <span>· {fee.installments.length} scheduled payments</span>
+                      )}
                     </div>
+                    {fee.notes && (
+                      <p className="text-2xs text-nox-mid italic mt-1">
+                        {fee.notes}
+                      </p>
+                    )}
                   </div>
                   <NoxStatusBadge status={fee.overallStatus} />
                 </div>
@@ -1106,7 +1135,7 @@ const FeesTab: React.FC<{ studentId: string; studentName?: string }> = ({
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-nox-high text-xs">
-                              Installment #{inst.installmentNumber}
+                              {getInstallmentDisplayLabel(fee, inst)}
                             </span>
                             {isOverdue && (
                               <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 font-bold">
@@ -1169,6 +1198,9 @@ const FeesTab: React.FC<{ studentId: string; studentName?: string }> = ({
                                   amount: remaining,
                                   dueDate: inst.dueDate,
                                   feeType: fee.feeType,
+                                  feeTitle: getFeeDisplayTitle(fee),
+                                  feeCategory: getFeeCategoryLabel(fee),
+                                  itemLabel: getInstallmentDisplayLabel(fee, inst),
                                   currency: feeCurrency,
                                 })
                               }
@@ -1202,6 +1234,9 @@ const FeesTab: React.FC<{ studentId: string; studentName?: string }> = ({
           studentId={studentId}
           studentName={studentName}
           feeType={selectedFeeForPayment.feeType}
+          feeTitle={selectedFeeForPayment.feeTitle}
+          feeCategory={selectedFeeForPayment.feeCategory}
+          itemLabel={selectedFeeForPayment.itemLabel}
           amount={selectedFeeForPayment.amount}
           dueDate={selectedFeeForPayment.dueDate}
           currency={selectedFeeForPayment.currency}
@@ -1216,12 +1251,15 @@ const FeesTab: React.FC<{ studentId: string; studentName?: string }> = ({
         <FeeReceiptModal
           studentName={studentName || "Academy Student"}
           feeType={receiptToView.fee.feeType}
+          feeTitle={getFeeDisplayTitle(receiptToView.fee)}
+          feeCategory={getFeeCategoryLabel(receiptToView.fee)}
+          itemLabel={getInstallmentDisplayLabel(receiptToView.fee, receiptToView.installment)}
           installmentNumber={receiptToView.installment.installmentNumber}
           amountPaid={receiptToView.installment.paidAmount}
           totalAmount={receiptToView.installment.amount}
           currency={receiptToView.fee.currency || "INR"}
           paymentMethod={receiptToView.installment.paymentMethod}
-          transactionId={receiptToView.installment.receiptNumber}
+          transactionId={receiptToView.installment.transactionId || receiptToView.installment.receiptNumber}
           paidAt={receiptToView.installment.paidAt}
           receiptNumber={receiptToView.installment.receiptNumber}
           receiptUrl={`/api/fees/${receiptToView.fee._id}/receipt`}

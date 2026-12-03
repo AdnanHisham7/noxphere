@@ -20,6 +20,9 @@ export interface FeeReceiptModalProps {
   academyName?: string;
   studentName: string;
   feeType?: string;
+  feeTitle?: string;
+  feeCategory?: string;
+  itemLabel?: string;
   installmentNumber: number;
   amountPaid: number;
   totalAmount: number;
@@ -35,7 +38,10 @@ export interface FeeReceiptModalProps {
 export const FeeReceiptModal: React.FC<FeeReceiptModalProps> = ({
   academyName = "Noxphere Athletic Academy",
   studentName,
-  feeType = "Tuition Fee",
+  feeType,
+  feeTitle,
+  feeCategory,
+  itemLabel,
   installmentNumber,
   amountPaid,
   totalAmount,
@@ -47,6 +53,10 @@ export const FeeReceiptModal: React.FC<FeeReceiptModalProps> = ({
   receiptUrl,
   onClose,
 }) => {
+  const displayTitle = feeTitle || feeCategory || (feeType ? feeType.replace(/_/g, " ") : "Academy Fee");
+  const displayCategory = feeCategory || (feeType ? feeType.replace(/_/g, " ") : "Fee");
+  const displayItem = itemLabel || displayTitle;
+  const displaySubtitle = [feeTitle, feeCategory].filter(Boolean).join(" · ") || displayItem;
   const currSymbol = getCurrencySymbol(currency);
   const formattedDate = paidAt
     ? new Date(paidAt).toLocaleDateString("en-IN", {
@@ -85,7 +95,8 @@ export const FeeReceiptModal: React.FC<FeeReceiptModalProps> = ({
       time: formattedTime,
       paymentMethod,
       transactionId,
-      itemDescription: `${feeType.replace("_", " ")} - Installment #${installmentNumber}`,
+      itemDescription: displayItem,
+      feeSubtitle: displaySubtitle,
       installmentNumber,
       totalAmount,
       amountPaid,
@@ -179,10 +190,10 @@ export const FeeReceiptModal: React.FC<FeeReceiptModalProps> = ({
 
               <div>
                 <span className="text-3xs uppercase tracking-wider font-mono text-slate-400 dark:text-slate-500">
-                  Fee Plan &amp; Milestone
+                  Fee Title &amp; Type
                 </span>
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 print:text-slate-800 capitalize mt-0.5">
-                  {feeType.replace("_", " ")} · Installment #{installmentNumber}
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 print:text-slate-800 mt-0.5">
+                  {displaySubtitle}
                 </p>
               </div>
             </div>
@@ -250,10 +261,10 @@ export const FeeReceiptModal: React.FC<FeeReceiptModalProps> = ({
                 <tr>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-slate-900 dark:text-white print:text-black">
-                      {feeType.replace("_", " ").toUpperCase()}
+                      {displayItem}
                     </div>
                     <div className="text-2xs text-slate-500 dark:text-slate-400">
-                      Installment #{installmentNumber}
+                      {displayCategory}
                     </div>
                   </td>
                   <td className="py-3 px-4 text-right font-mono text-slate-600 dark:text-slate-400">

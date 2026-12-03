@@ -9,6 +9,7 @@ import { CoachRemarkModel } from "../../../infrastructure/database/models/CoachR
 import { FranchiseModel } from "../../../infrastructure/database/models/Franchise.model";
 import { AcademyModel } from "../../../infrastructure/database/models/Academy.model";
 import { AdminFeesUseCases } from "../fees/AdminFeesUseCases";
+import { getFeeDisplayTitle, getFeeCategoryLabel, getInstallmentDisplayLabel } from "../../../shared/utils/feeDisplay";
 import { ForbiddenError, NotFoundError } from "../../../shared/errors/AppError";
 
 export class GuardianUseCases {
@@ -54,6 +55,7 @@ export class GuardianUseCases {
         pendingFees: [],
         upcomingFees: [],
         verificationPendingFees: [],
+        paidFees: [],
         overdueFees: [],
         sessions: {
           today: [],
@@ -229,6 +231,7 @@ export class GuardianUseCases {
     const pendingFees: Array<any> = [];
     const upcomingFees: Array<any> = [];
     const verificationPendingFees: Array<any> = [];
+    const paidFees: Array<any> = [];
     const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
     const franchiseDocs = await FranchiseModel.find({ _id: { $in: franchiseIds } }).select("academyId").lean();
@@ -243,11 +246,43 @@ export class GuardianUseCases {
       const aId = fId ? franchiseAcademyMap.get(fId) : null;
       const acadCurrency = aId ? academyCurrencyMap.get(aId) : null;
       const feeCurrency = (fee.currency && fee.currency !== "INR") ? fee.currency : (acadCurrency || fee.currency || "INR");
+      const feeTitle = getFeeDisplayTitle(fee);
+      const feeCategory = getFeeCategoryLabel(fee);
+      const totalInstallments = fee.installments?.length ?? 1;
 
       for (const inst of fee.installments) {
-        if (inst.status === "paid" || inst.status === "refunded") continue;
+        if (inst.status === "refunded") continue;
+        const itemLabel = getInstallmentDisplayLabel(fee, inst);
         const remainingAmount = inst.amount - inst.paidAmount;
-        if (remainingAmount <= 0) continue;
+
+        if (inst.status === "paid" || remainingAmount <= 0) {
+          paidFees.push({
+            feeId: fee._id.toString(),
+            studentId: fee.studentId.toString(),
+            studentName: student ? `${student.firstName} ${student.lastName}`.trim() : "Student",
+            studentPhoto: student?.photo,
+            feeType: fee.feeType,
+            feeTitle,
+            feeCategory,
+            notes: fee.notes,
+            discount: fee.discount || 0,
+            totalFeeAmount: fee.totalAmount,
+            finalFeeAmount: fee.finalAmount,
+            installmentNumber: inst.installmentNumber,
+            installmentTitle: (inst as any).title,
+            totalInstallments,
+            itemLabel,
+            amount: inst.amount,
+            paidAmount: inst.paidAmount,
+            paidAt: inst.paidAt || fee.updatedAt,
+            dueDate: inst.dueDate,
+            paymentMethod: inst.paymentMethod,
+            transactionId: inst.transactionId,
+            receiptUrl: inst.receiptUrl,
+            currency: feeCurrency,
+          });
+          continue;
+        }
 
         const dueDate = new Date(inst.dueDate);
         const daysDiff = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
@@ -260,7 +295,16 @@ export class GuardianUseCases {
           studentName: student ? `${student.firstName} ${student.lastName}`.trim() : "Student",
           studentPhoto: student?.photo,
           feeType: fee.feeType,
+          feeTitle,
+          feeCategory,
+          notes: fee.notes,
+          discount: fee.discount || 0,
+          totalFeeAmount: fee.totalAmount,
+          finalFeeAmount: fee.finalAmount,
           installmentNumber: inst.installmentNumber,
+          installmentTitle: (inst as any).title,
+          totalInstallments,
+          itemLabel,
           amount: remainingAmount,
           totalAmount: inst.amount,
           paidAmount: inst.paidAmount,
@@ -288,6 +332,7 @@ export class GuardianUseCases {
     pendingFees.sort((a, b) => a.daysDiff - b.daysDiff);
     upcomingFees.sort((a, b) => a.daysDiff - b.daysDiff);
     verificationPendingFees.sort((a, b) => a.daysDiff - b.daysDiff);
+    paidFees.sort((a, b) => new Date(b.paidAt || 0).getTime() - new Date(a.paidAt || 0).getTime());
 
     return {
       children: students.map((s) => ({
@@ -306,6 +351,7 @@ export class GuardianUseCases {
       pendingFees,
       upcomingFees,
       verificationPendingFees,
+      paidFees,
       overdueFees: lateFees, // backwards compatible
       sessions: {
         today: todaySessions,
