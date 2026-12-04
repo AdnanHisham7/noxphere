@@ -91,8 +91,9 @@ const TeamManagePage: React.FC = () => {
   }));
 
   return (
-    <div className="h-[calc(100vh-4rem)] p-4">
+    <div className="h-full min-h-[580px]">
       <ManageTeamView
+        key={id}
         teamId={id!}
         teamName={team.name}
         branchName={team.franchise?.name}

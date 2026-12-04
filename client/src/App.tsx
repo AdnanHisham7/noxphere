@@ -1,6 +1,14 @@
 // src/App.tsx
 import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  RouterProvider,
+  Outlet,
+  Route,
+  Navigate,
+  useParams,
+} from "react-router-dom";
 import { Provider, useSelector } from "react-redux";
 import { Toaster } from "react-hot-toast";
 import { store, RootState } from "./store";
@@ -198,32 +206,38 @@ const PlayerParamRouter: React.FC = () => {
   return <PublicPlayerPage />;
 };
 
-const App: React.FC = () => (
-  <Provider store={store}>
-    <BrowserRouter>
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          style: {
-            background: "#1a1a24",
-            color: "#e2e8f0",
-            border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: "6px",
-            fontSize: "13px",
-          },
-          success: {
-            iconTheme: { primary: "#ccff00", secondary: "#0a0a0f" },
-          },
-          error: {
-            iconTheme: { primary: "#ff6b35", secondary: "#0a0a0f" },
-          },
-        }}
-      />
-      <ScrollToTop />
-      <InstallPromptBanner />
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
-          {/* Public */}
+const RootShell: React.FC = () => (
+  <>
+    <Toaster
+      position="top-right"
+      toastOptions={{
+        style: {
+          background: "#1a1a24",
+          color: "#e2e8f0",
+          border: "1px solid rgba(255,255,255,0.08)",
+          borderRadius: "6px",
+          fontSize: "13px",
+        },
+        success: {
+          iconTheme: { primary: "#ccff00", secondary: "#0a0a0f" },
+        },
+        error: {
+          iconTheme: { primary: "#ff6b35", secondary: "#0a0a0f" },
+        },
+      }}
+    />
+    <ScrollToTop />
+    <InstallPromptBanner />
+    <Suspense fallback={<PageLoader />}>
+      <Outlet />
+    </Suspense>
+  </>
+);
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<RootShell />}>
+      {/* Public */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup/student" element={<StudentSignupPage />} />
@@ -380,9 +394,13 @@ const App: React.FC = () => (
           </Route>
 
           <Route path="*" element={<RoleAwareRedirect />} />
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    </Route>
+  )
+);
+
+const App: React.FC = () => (
+  <Provider store={store}>
+    <RouterProvider router={router} />
   </Provider>
 );
 

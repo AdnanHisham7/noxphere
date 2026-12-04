@@ -1,7 +1,9 @@
 // src/features/teams/tactics/ManageTeamView.tsx
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useBlocker } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowLeftRight,
   Sparkles,
@@ -44,6 +46,7 @@ import {
 } from "./types";
 import { TacticalCard } from "./TacticalCard";
 import { Avatar, Select, Modal, Button } from "../../../components/ui";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { PlayerPlaceholder } from "../../../components/ui/PlayerPlaceholder";
 import mannequinPng from "../../../assets/players/mannequin.png";
 import {
@@ -169,12 +172,17 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
 
   // Figma-like canvas state
   const canvasRef = useRef<HTMLDivElement>(null);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 24, y: 24 });
-  const [zoom, setZoom] = useState<number>(0.88);
+  const [viewport, setViewport] = useState<{
+    panX: number;
+    panY: number;
+    zoom: number;
+  }>({ panX: 24, panY: 24, zoom: 0.85 });
+  const { panX, panY, zoom } = viewport;
   const [canvasTool, setCanvasTool] = useState<"select" | "pan">("select");
   const [isSpacePressed, setIsSpacePressed] = useState(false);
   const [isPanningCanvas, setIsPanningCanvas] = useState(false);
   const [draggingGroupId, setDraggingGroupId] = useState<string | null>(null);
+  const hasInitialFitRef = useRef(false);
 
   const panDragRef = useRef<{
     startX: number;
@@ -189,6 +197,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
     startY: number;
     origX: number;
     origY: number;
+    zoom: number;
   } | null>(null);
 
   const [savePresetToDb, { isLoading: isSavingPreset }] =
@@ -196,6 +205,32 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
   const [deletePresetFromDb] = useDeleteFormationPresetMutation();
   const [saveGroupsToDb, { isLoading: isSavingBoard }] =
     useSaveTacticalGroupsMutation();
+
+  const { confirm, ConfirmDialog } = useConfirm();
+  const allowNavigationRef = useRef(false);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasUnsavedChanges &&
+      !allowNavigationRef.current &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search),
+  );
+
+  useEffect(() => {
+    if (blocker.state === "unblocked") {
+      allowNavigationRef.current = false;
+    }
+  }, [blocker.state]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   // Sync saved presets from DB
   useEffect(() => {
@@ -290,6 +325,8 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
   // ── Canvas Panning & Pitch Frame Moving ────────────────────────────────────
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
+    if (target.closest("[data-canvas-toolbar]")) return;
+
     const isMiddleClick = e.button === 1;
     const isPanIntent = canvasTool === "pan" || isSpacePressed || isMiddleClick;
     const clickedInsideBoard = !!target.closest("[data-group-board]");
@@ -302,8 +339,8 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
     panDragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
-      origPanX: pan.x,
-      origPanY: pan.y,
+      origPanX: panX,
+      origPanY: panY,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -334,6 +371,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
       startY: e.clientY,
       origX: group.x,
       origY: group.y,
+      zoom,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -342,22 +380,26 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
     if (panDragRef.current) {
       const dx = e.clientX - panDragRef.current.startX;
       const dy = e.clientY - panDragRef.current.startY;
-      setPan({
-        x: panDragRef.current.origPanX + dx,
-        y: panDragRef.current.origPanY + dy,
-      });
+      const { origPanX, origPanY } = panDragRef.current;
+      setViewport((prev) => ({
+        ...prev,
+        panX: origPanX + dx,
+        panY: origPanY + dy,
+      }));
       return;
     }
 
     if (groupDragRef.current) {
-      const { groupId, startX, startY, origX, origY } = groupDragRef.current;
-      const dx = (e.clientX - startX) / zoom;
-      const dy = (e.clientY - startY) / zoom;
+      const { groupId, startX, startY, origX, origY, zoom: dragZoom } =
+        groupDragRef.current;
+      const dx = (e.clientX - startX) / dragZoom;
+      const dy = (e.clientY - startY) / dragZoom;
+      const nextX = Math.round(origX + dx);
+      const nextY = Math.round(origY + dy);
+      if (nextX === origX && nextY === origY) return;
       setGroups((prev) =>
         prev.map((g) =>
-          g.id === groupId
-            ? { ...g, x: Math.round(origX + dx), y: Math.round(origY + dy) }
-            : g,
+          g.id === groupId ? { ...g, x: nextX, y: nextY } : g,
         ),
       );
       setHasUnsavedChanges(true);
@@ -379,22 +421,62 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
       const cursorX = e.clientX - rect.left;
       const cursorY = e.clientY - rect.top;
       const delta = -e.deltaY * 0.0018;
-      const nextZoom = Math.min(1.6, Math.max(0.35, zoom + delta));
-      const scaleRatio = nextZoom / zoom;
 
-      setPan((prev) => ({
-        x: cursorX - (cursorX - prev.x) * scaleRatio,
-        y: cursorY - (cursorY - prev.y) * scaleRatio,
-      }));
-      setZoom(nextZoom);
+      setViewport((prev) => {
+        const nextZoom = Math.min(
+          1.6,
+          Math.max(0.2, +(prev.zoom + delta).toFixed(3)),
+        );
+        const scaleRatio = nextZoom / prev.zoom;
+        return {
+          zoom: nextZoom,
+          panX: cursorX - (cursorX - prev.panX) * scaleRatio,
+          panY: cursorY - (cursorY - prev.panY) * scaleRatio,
+        };
+      });
     } else {
       // Smooth Figma-style wheel/trackpad pan
-      setPan((prev) => ({
-        x: prev.x - e.deltaX,
-        y: prev.y - e.deltaY,
+      setViewport((prev) => ({
+        ...prev,
+        panX: prev.panX - e.deltaX,
+        panY: prev.panY - e.deltaY,
       }));
     }
   };
+
+  const zoomAroundCenter = useCallback((targetZoom: number) => {
+    const clamped = Math.min(1.6, Math.max(0.2, +targetZoom.toFixed(2)));
+    const rect = canvasRef.current?.getBoundingClientRect();
+    setViewport((prev) => {
+      if (!rect || rect.width === 0 || rect.height === 0) {
+        return { ...prev, zoom: clamped };
+      }
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      const scaleRatio = clamped / prev.zoom;
+      return {
+        zoom: clamped,
+        panX: centerX - (centerX - prev.panX) * scaleRatio,
+        panY: centerY - (centerY - prev.panY) * scaleRatio,
+      };
+    });
+  }, []);
+
+  const getGroupBoardSizes = useCallback(() => {
+    const sizes = new Map<string, { width: number; height: number }>();
+    canvasRef.current
+      ?.querySelectorAll<HTMLElement>("[data-group-board]")
+      .forEach((el) => {
+        const gid = el.dataset.groupBoard;
+        if (gid) {
+          sizes.set(gid, {
+            width: el.offsetWidth || GROUP_PITCH_WIDTH,
+            height: el.offsetHeight || 600,
+          });
+        }
+      });
+    return sizes;
+  }, []);
 
   const fitCanvasToGroups = useCallback(
     (targetGroups: TacticalGroup[] = groups) => {
@@ -402,56 +484,135 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
       const rect = canvasRef.current.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
 
+      const sizes = getGroupBoardSizes();
       const minX = Math.min(...targetGroups.map((g) => g.x));
       const minY = Math.min(...targetGroups.map((g) => g.y));
-      const maxX = Math.max(...targetGroups.map((g) => g.x + GROUP_PITCH_WIDTH));
-      const maxY = Math.max(...targetGroups.map((g) => g.y + 620));
+      const maxX = Math.max(
+        ...targetGroups.map(
+          (g) => g.x + (sizes.get(g.id)?.width ?? GROUP_PITCH_WIDTH),
+        ),
+      );
+      const maxY = Math.max(
+        ...targetGroups.map((g) => g.y + (sizes.get(g.id)?.height ?? 600)),
+      );
 
-      const contentW = Math.max(300, maxX - minX);
-      const contentH = Math.max(400, maxY - minY);
-      const pad = 48;
-      const scaleX = (rect.width - pad * 2) / contentW;
-      const scaleY = (rect.height - pad * 2) / contentH;
-      const nextZoom = Math.min(1.05, Math.max(0.38, Math.min(scaleX, scaleY)));
+      const contentW = Math.max(200, maxX - minX);
+      const contentH = Math.max(200, maxY - minY);
+      const padX = 28;
+      const padTop = 44;
+      const padBottom = 64;
+      const availW = Math.max(120, rect.width - padX * 2);
+      const availH = Math.max(120, rect.height - padTop - padBottom);
 
-      const offsetX =
-        (rect.width - contentW * nextZoom) / 2 - minX * nextZoom;
-      const offsetY =
-        (rect.height - contentH * nextZoom) / 2 - minY * nextZoom;
+      const scaleX = availW / contentW;
+      const scaleY = availH / contentH;
+      const nextZoom = Math.min(1.05, Math.max(0.2, Math.min(scaleX, scaleY)));
 
-      setZoom(nextZoom);
-      setPan({ x: offsetX, y: Math.max(16, offsetY) });
+      const centerX = rect.width / 2;
+      const centerY = padTop + availH / 2;
+      const contentCenterX = (minX + maxX) / 2;
+      const contentCenterY = (minY + maxY) / 2;
+
+      setViewport({
+        zoom: nextZoom,
+        panX: centerX - contentCenterX * nextZoom,
+        panY: centerY - contentCenterY * nextZoom,
+      });
     },
-    [groups],
+    [groups, getGroupBoardSizes],
   );
 
+  // Frame pitches properly on initial mount once canvas has measurable dimensions
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+
+    const tryInitialFit = () => {
+      if (hasInitialFitRef.current) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        hasInitialFitRef.current = true;
+        fitCanvasToGroups(groups);
+      }
+    };
+
+    const raf = requestAnimationFrame(tryInitialFit);
+    const ro = new ResizeObserver(tryInitialFit);
+    ro.observe(el);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [fitCanvasToGroups, groups]);
+
   const handleTidyLayout = () => {
+    const sizes = getGroupBoardSizes();
+    const cols = 3;
+    const rowTops: number[] = [40];
+    const totalRows = Math.ceil(groups.length / cols);
+
+    for (let r = 0; r < totalRows - 1; r++) {
+      const rowGroups = groups.slice(r * cols, (r + 1) * cols);
+      const maxRowH = Math.max(
+        600,
+        ...rowGroups.map((g) => sizes.get(g.id)?.height ?? 600),
+      );
+      rowTops.push(rowTops[r] + maxRowH + GROUP_PITCH_GAP);
+    }
+
     const arranged = groups.map((g, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
       return {
         ...g,
         x: 40 + col * (GROUP_PITCH_WIDTH + GROUP_PITCH_GAP),
-        y: 40 + row * 680,
+        y: rowTops[row],
       };
     });
+
+    const moved = arranged.some(
+      (g, idx) => g.x !== groups[idx].x || g.y !== groups[idx].y,
+    );
     setGroups(arranged);
-    setHasUnsavedChanges(true);
-    setTimeout(() => fitCanvasToGroups(arranged), 20);
+    if (moved) setHasUnsavedChanges(true);
+    requestAnimationFrame(() => fitCanvasToGroups(arranged));
     toast.success("Arranged pitches on canvas");
   };
 
-  const focusGroupOnCanvas = (group: TacticalGroup) => {
-    setActiveGroupId(group.id);
-    if (!canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const targetZoom = Math.max(0.75, Math.min(1, zoom));
-    setZoom(targetZoom);
-    setPan({
-      x: rect.width / 2 - (group.x + GROUP_PITCH_WIDTH / 2) * targetZoom,
-      y: Math.max(20, rect.height / 2 - 300 * targetZoom),
-    });
-  };
+  const focusGroupOnCanvas = useCallback(
+    (group: TacticalGroup) => {
+      setActiveGroupId(group.id);
+      if (!canvasRef.current) return;
+      const rect = canvasRef.current.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const sizes = getGroupBoardSizes();
+      const dims = sizes.get(group.id) ?? {
+        width: GROUP_PITCH_WIDTH,
+        height: 600,
+      };
+
+      const padX = 28;
+      const padTop = 44;
+      const padBottom = 64;
+      const availW = Math.max(120, rect.width - padX * 2);
+      const availH = Math.max(120, rect.height - padTop - padBottom);
+
+      const fitZoom = Math.min(availW / dims.width, availH / dims.height);
+      const targetZoom = Math.min(1, Math.max(0.35, fitZoom));
+
+      const centerX = rect.width / 2;
+      const centerY = padTop + availH / 2;
+
+      setViewport({
+        zoom: targetZoom,
+        panX: centerX - (group.x + dims.width / 2) * targetZoom,
+        panY: centerY - (group.y + dims.height / 2) * targetZoom,
+      });
+    },
+    [getGroupBoardSizes],
+  );
 
   // ── Player Drag & Drop Handlers (Across Pitches, Slots, Group Subs, Pool) ─
   const handleDragStart = (
@@ -657,24 +818,36 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
 
     const next = [...groups, newGroup];
     setGroups(next);
+    setActiveGroupId(newGroup.id);
     setHasUnsavedChanges(true);
-    setTimeout(() => focusGroupOnCanvas(newGroup), 20);
+    requestAnimationFrame(() => focusGroupOnCanvas(newGroup));
     toast.success(`Added ${newGroup.name} (${defaultFmt})`);
   };
 
-  const handleDeleteGroup = (groupId: string) => {
+  const handleDeleteGroup = async (groupId: string) => {
     if (groups.length <= 1) {
       toast.error("At least one group pitch is required");
       return;
     }
     const target = groups.find((g) => g.id === groupId);
+    if (!target) return;
+
+    const ok = await confirm({
+      title: "Delete Group",
+      message: `Are you sure you want to delete "${target.name}"? Any players assigned to its pitch or substitutes bench will be moved back to the unassigned pool.`,
+      confirmLabel: "Delete Group",
+      danger: true,
+    });
+    if (!ok) return;
+
     const next = groups.filter((g) => g.id !== groupId);
     setGroups(next);
     if (activeGroupId === groupId && next[0]) {
       setActiveGroupId(next[0].id);
+      requestAnimationFrame(() => focusGroupOnCanvas(next[0]));
     }
     setHasUnsavedChanges(true);
-    toast.success(`Removed ${target?.name || "group"}`);
+    toast.success(`Removed ${target.name}`);
   };
 
   const handleGroupFormatChange = (groupId: string, fmt: TeamFormat) => {
@@ -839,7 +1012,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
     if (newGroups[0]) setActiveGroupId(newGroups[0].id);
     setHasUnsavedChanges(true);
     setIsSplitModalOpen(false);
-    setTimeout(() => fitCanvasToGroups(newGroups), 30);
+    requestAnimationFrame(() => fitCanvasToGroups(newGroups));
     toast.success(
       `Squad split across ${newGroups.length} group${newGroups.length > 1 ? "s" : ""}`,
     );
@@ -851,6 +1024,24 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
       await saveGroupsToDb({ teamId, groups }).unwrap();
       setHasUnsavedChanges(false);
       toast.success("Tactical board & groups saved");
+    } catch {
+      toast.error("Couldn't save tactical board — try again");
+    }
+  };
+
+  const handleDiscardAndExit = () => {
+    allowNavigationRef.current = true;
+    setHasUnsavedChanges(false);
+    blocker.proceed?.();
+  };
+
+  const handleSaveAndExit = async () => {
+    try {
+      await saveGroupsToDb({ teamId, groups }).unwrap();
+      allowNavigationRef.current = true;
+      setHasUnsavedChanges(false);
+      toast.success("Tactical board & groups saved");
+      blocker.proceed?.();
     } catch {
       toast.error("Couldn't save tactical board — try again");
     }
@@ -899,7 +1090,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
       setGroups(loaded);
       if (loaded[0]) setActiveGroupId(loaded[0].id);
       setHasUnsavedChanges(true);
-      setTimeout(() => fitCanvasToGroups(loaded), 30);
+      requestAnimationFrame(() => fitCanvasToGroups(loaded));
       toast.success(`Loaded: ${preset.label} (${loaded.length} groups)`);
     } else if (activeGroup) {
       const fmt =
@@ -1390,7 +1581,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
             style={{
               backgroundImage: `radial-gradient(rgba(148, 163, 184, 0.32) ${Math.max(1, zoom * 1.1)}px, transparent 0)`,
               backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
-              backgroundPosition: `${pan.x}px ${pan.y}px`,
+              backgroundPosition: `${panX}px ${panY}px`,
             }}
           >
             {/* Top-left subtle canvas hint */}
@@ -1404,7 +1595,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
             <div
               className="absolute top-0 left-0"
               style={{
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
                 transformOrigin: "0 0",
               }}
             >
@@ -1622,7 +1813,11 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
             </div>
 
             {/* Floating Figma-style Bottom Canvas Toolbar */}
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-pitch-900/95 backdrop-blur-md border border-slate-200 dark:border-white/15 shadow-xl">
+            <div
+              data-canvas-toolbar="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-white/95 dark:bg-pitch-900/95 backdrop-blur-md border border-slate-200 dark:border-white/15 shadow-xl"
+            >
               <button
                 type="button"
                 onClick={() => setCanvasTool("select")}
@@ -1652,7 +1847,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.max(0.35, +(z - 0.1).toFixed(2)))}
+                onClick={() => zoomAroundCenter(zoom - 0.1)}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
                 title="Zoom Out"
               >
@@ -1660,7 +1855,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setZoom(1)}
+                onClick={() => zoomAroundCenter(1)}
                 className="px-2 py-1 rounded-lg text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-pitch-800 transition-colors min-w-[46px] text-center"
                 title="Reset zoom to 100%"
               >
@@ -1668,7 +1863,7 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))}
+                onClick={() => zoomAroundCenter(zoom + 0.1)}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
                 title="Zoom In"
               >
@@ -2106,6 +2301,64 @@ export const ManageTeamView: React.FC<ManageTeamViewProps> = ({
           </div>
         </div>
       </Modal>
+
+      {/* ── Unsaved Changes Leave Confirmation Modal ── */}
+      <Modal
+        isOpen={blocker.state === "blocked"}
+        onClose={() => {
+          if (!isSavingBoard) blocker.reset?.();
+        }}
+        title="Unsaved Board Changes"
+        size="md"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 shrink-0">
+              <AlertTriangle size={20} />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                You have unsaved changes on the tactical board.
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Save your changes before leaving, or discard them to exit without saving.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => blocker.reset?.()}
+              disabled={isSavingBoard}
+            >
+              Stay on Page
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={handleDiscardAndExit}
+              disabled={isSavingBoard}
+            >
+              Discard &amp; Exit
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleSaveAndExit}
+              loading={isSavingBoard}
+              icon={<Save size={13} />}
+            >
+              Save &amp; Exit
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {ConfirmDialog}
     </div>
   );
 };
