@@ -56,7 +56,7 @@ export const TacticalCard: React.FC<TacticalCardProps> = ({
             {player.photo ? (
               <img
                 src={player.photo}
-                className="h-full w-full object-cover object-[center_15%] scale-[0.8] opacity-90 transition-transform group-hover:scale-105"
+                className="h-full w-full object-cover object-[center_15%] opacity-90 transition-transform group-hover:scale-105"
                 alt=""
               />
             ) : (
