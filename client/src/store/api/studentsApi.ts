@@ -40,6 +40,7 @@ export interface Student {
   firstName: string;
   lastName: string;
   dateOfBirth: string;
+  nationality?: string;
   ageGroup: string;
   jerseyNumber?: number;
   jerseySize?: string;
@@ -71,6 +72,7 @@ export interface CreateStudentBody {
   firstName: string;
   lastName: string;
   dateOfBirth: string; // ISO datetime
+  nationality?: string;
   ageGroup: string;
   franchiseId: string;
   teamId?: string;
@@ -367,6 +369,7 @@ export const studentsApi = baseApi.injectEndpoints({
         phone?: string;
         dateOfBirth: string;
         gender?: string;
+        nationality?: string;
         ageGroup: string;
         guardianEmail?: string;
         guardianPhone?: string;

@@ -245,7 +245,7 @@ const SessionRosterPage: React.FC = () => {
     setScoresPending((prev) => {
       const current =
         prev[studentId] ??
-        Object.fromEntries(skillParameters.map((p) => [p, 7]));
+        Object.fromEntries(skillParameters.map((p) => [p, 5]));
       return {
         ...prev,
         [studentId]: {
@@ -350,7 +350,7 @@ const SessionRosterPage: React.FC = () => {
           studentId: p.studentId,
           skillScores: skillParameters.map((parameter) => ({
             parameter,
-            score: scoresPending[p.studentId][parameter] ?? 7,
+            score: scoresPending[p.studentId][parameter] ?? 5,
           })),
           remarks: remarksPending[p.studentId] || undefined,
         }));
@@ -633,7 +633,7 @@ const SessionRosterPage: React.FC = () => {
               {skillParameters.length > 0 && (
                 <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-2xs">
                   <span className="hidden sm:inline">Bulk Rating:</span>
-                  {[6, 7, 8, 9].map((val) => (
+                  {[5, 6, 7, 8, 9].map((val) => (
                     <button
                       key={val}
                       type="button"
@@ -852,7 +852,7 @@ const SessionRosterPage: React.FC = () => {
                                   Technical Attributes
                                 </span>
                                 <div className="flex items-center gap-1">
-                                  {[6, 7, 8, 9].map((qVal) => (
+                                  {[5, 6, 7, 8, 9].map((qVal) => (
                                     <button
                                       key={qVal}
                                       type="button"
@@ -868,7 +868,7 @@ const SessionRosterPage: React.FC = () => {
 
                               <div className="space-y-1.5">
                                 {skillParameters.map((param) => {
-                                  const currentScore = playerScores[param] ?? 7;
+                                  const currentScore = playerScores[param] ?? 5;
                                   return (
                                     <div
                                       key={param}
@@ -1075,7 +1075,7 @@ const SessionRosterPage: React.FC = () => {
                               Technical Attributes
                             </span>
                             <div className="flex items-center gap-1">
-                              {[6, 7, 8, 9].map((qVal) => (
+                              {[5, 6, 7, 8, 9].map((qVal) => (
                                 <button
                                   key={qVal}
                                   type="button"
@@ -1091,7 +1091,7 @@ const SessionRosterPage: React.FC = () => {
 
                           <div className="space-y-1.5">
                             {skillParameters.map((param) => {
-                              const currentScore = playerScores[param] ?? 7;
+                              const currentScore = playerScores[param] ?? 5;
                               return (
                                 <div
                                   key={param}

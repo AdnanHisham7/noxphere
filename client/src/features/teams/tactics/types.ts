@@ -8,6 +8,7 @@ export type Position =
 export interface Player {
   id: string;
   name: string;
+  firstName?: string;
   rating: number;
   position: Position;
   squadNumber: number;
@@ -44,12 +45,24 @@ export interface TacticalSlot {
   left: number; // % from left
 }
 
+export interface TacticalGroup {
+  id: string;
+  name: string;
+  teamFormat: TeamFormat;
+  formationType: FormationType;
+  squad: Record<string, string>;
+  subs: string[];
+  x: number;
+  y: number;
+}
+
 export interface SavedFormation {
   id: string;
   label: string;
   formationType: FormationType;
   teamFormat?: TeamFormat;
   squad: Record<string, string>;
+  groups?: TacticalGroup[];
 }
 
 export interface FormatMeta {
@@ -658,4 +671,70 @@ export const autopickSquad = (formation: FormationType, players: Player[]): Reco
   });
 
   return newSquad;
+};
+
+export const getGroupLetter = (index: number): string => {
+  let n = index;
+  let label = "";
+  while (n >= 0) {
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26) - 1;
+  }
+  return label;
+};
+
+export interface GroupSplitSpec {
+  name?: string;
+  teamFormat: TeamFormat;
+  formationType?: FormationType;
+}
+
+export const GROUP_PITCH_WIDTH = 380;
+export const GROUP_PITCH_GAP = 48;
+
+export const splitPlayersIntoGroups = (
+  players: Player[],
+  specs: GroupSplitSpec[],
+): TacticalGroup[] => {
+  if (specs.length === 0) return [];
+  const usedIds = new Set<string>();
+  const groups: TacticalGroup[] = [];
+
+  // Pass 1: Fill starting slots for each group in order using positional matching
+  specs.forEach((spec, idx) => {
+    const formationType =
+      spec.formationType ||
+      FORMATIONS_BY_FORMAT[spec.teamFormat]?.defaultFormation ||
+      "4-2-3-1";
+    const available = players.filter((p) => !usedIds.has(p.id));
+    const squad = autopickSquad(formationType, available);
+    Object.values(squad).forEach((pid) => {
+      if (pid) usedIds.add(pid);
+    });
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    groups.push({
+      id: `grp-${Date.now()}-${idx}`,
+      name: spec.name?.trim() || `Group ${getGroupLetter(idx)}`,
+      teamFormat: spec.teamFormat,
+      formationType,
+      squad,
+      subs: [],
+      x: 40 + col * (GROUP_PITCH_WIDTH + GROUP_PITCH_GAP),
+      y: 40 + row * 680,
+    });
+  });
+
+  // Pass 2: Distribute remaining players evenly into each group's substitutes bench
+  const remaining = players
+    .filter((p) => !usedIds.has(p.id))
+    .sort((a, b) => b.rating - a.rating);
+  remaining.forEach((p, idx) => {
+    const targetGroup = groups[idx % groups.length];
+    if (targetGroup) {
+      targetGroup.subs.push(p.id);
+    }
+  });
+
+  return groups;
 };

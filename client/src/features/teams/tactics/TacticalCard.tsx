@@ -84,8 +84,8 @@ export const TacticalCard: React.FC<TacticalCardProps> = ({
           </div>
 
           <div className="absolute bottom-0 inset-x-0 z-20 bg-black/60 backdrop-blur-sm rounded-b-2xl border-t border-white/10">
-            <p className="text-[9px] font-black text-white truncate text-center uppercase tracking-tight">
-              {player.name.split(" ").pop()}
+            <p className="text-[9px] font-black text-white truncate text-center uppercase tracking-tight px-1">
+              {player.firstName || player.name.split(" ")[0]}
             </p>
           </div>
         </div>

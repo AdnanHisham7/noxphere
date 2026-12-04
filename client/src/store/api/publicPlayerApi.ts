@@ -14,6 +14,7 @@ export interface PublicPlayerProfile {
   firstName: string;
   lastName: string;
   photo?: string;
+  nationality?: string;
   position?: string;
   jerseyNumber?: number;
   ageGroup?: string;

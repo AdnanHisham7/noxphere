@@ -42,6 +42,7 @@ export interface SubmitRegistrationDto {
     lastName: string;
     dateOfBirth: string;
     gender?: string;
+    nationality?: string;
     ageGroup: string;
     position?: string;
     positions?: string[];
@@ -202,6 +203,7 @@ export class RegistrationUseCases {
             firstName: student.firstName,
             lastName: student.lastName,
             dateOfBirth: student.dateOfBirth,
+            nationality: student.nationality,
             position: student.position,
             ageGroup: student.ageGroup,
             guardian: student.guardian,
@@ -443,6 +445,7 @@ export class RegistrationUseCases {
         lastName: dto.studentDetails.lastName.trim(),
         dateOfBirth: new Date(dto.studentDetails.dateOfBirth),
         gender: dto.studentDetails.gender,
+        nationality: dto.studentDetails.nationality?.trim() || undefined,
         ageGroup: derivedAgeGroup,
         position: dto.studentDetails.position,
         positions: dto.studentDetails.positions,
@@ -678,6 +681,11 @@ export class RegistrationUseCases {
           );
         if (approvalDto.studentDetails.ageGroup)
           existingStudent.ageGroup = approvalDto.studentDetails.ageGroup;
+        if (approvalDto.studentDetails.nationality !== undefined)
+          existingStudent.nationality =
+            approvalDto.studentDetails.nationality.trim() || undefined;
+        else if (request.studentDetails.nationality && !existingStudent.nationality)
+          existingStudent.nationality = request.studentDetails.nationality;
         if (approvalDto.studentDetails.medicalInfo)
           existingStudent.medicalInfo = approvalDto.studentDetails
             .medicalInfo as any;
@@ -871,6 +879,9 @@ export class RegistrationUseCases {
           dateOfBirth: approvalDto.studentDetails?.dateOfBirth
             ? new Date(approvalDto.studentDetails.dateOfBirth)
             : request.studentDetails.dateOfBirth,
+          nationality:
+            approvalDto.studentDetails?.nationality?.trim() ||
+            request.studentDetails.nationality,
           ageGroup:
             approvalDto.studentDetails?.ageGroup ||
             request.studentDetails.ageGroup,

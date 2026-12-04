@@ -12,6 +12,7 @@ export interface RegistrationRequestDocument extends Document {
     lastName: string;
     dateOfBirth: Date;
     gender?: string;
+    nationality?: string;
     ageGroup: string;
     position?: string;
     positions?: string[];
@@ -70,6 +71,7 @@ const RegistrationRequestSchema = new Schema<RegistrationRequestDocument>(
       lastName: { type: String, required: true, trim: true },
       dateOfBirth: { type: Date, required: true },
       gender: { type: String },
+      nationality: { type: String, trim: true },
       ageGroup: { type: String, required: true },
       position: { type: String },
       positions: [{ type: String }],

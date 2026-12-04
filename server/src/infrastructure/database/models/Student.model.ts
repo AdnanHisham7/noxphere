@@ -14,6 +14,7 @@ export interface StudentDocument extends Document {
   firstName: string;
   lastName: string;
   dateOfBirth: Date;
+  nationality?: string;
   ageGroup: string;
   jerseyNumber?: number;
   jerseySize?: string;
@@ -104,6 +105,7 @@ const StudentSchema = new Schema<StudentDocument>(
     firstName: { type: String, required: true, trim: true },
     lastName: { type: String, required: true, trim: true },
     dateOfBirth: { type: Date, required: true },
+    nationality: { type: String, trim: true },
     ageGroup: { type: String, required: true, index: true },
     jerseyNumber: Number,
     jerseySize: String,

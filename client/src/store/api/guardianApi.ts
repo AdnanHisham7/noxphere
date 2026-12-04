@@ -7,6 +7,7 @@ export interface GuardianChild {
   firstName: string;
   lastName: string;
   photo?: string;
+  nationality?: string;
   ageGroup: string;
   position?: string;
   jerseyNumber?: number;

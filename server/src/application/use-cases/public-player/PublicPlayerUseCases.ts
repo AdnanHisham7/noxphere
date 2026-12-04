@@ -19,6 +19,7 @@ export interface PublicPlayerProfile {
   firstName: string;
   lastName: string;
   photo?: string;
+  nationality?: string;
   position?: string;
   jerseyNumber?: number;
   ageGroup?: string;
@@ -219,7 +220,7 @@ export class PublicPlayerUseCases {
       publicProfileEnabled: true,
     })
       .select(
-        "firstName lastName photo position jerseyNumber ageGroup overallRating teamId franchiseId publicProfileSettings",
+        "firstName lastName photo nationality position jerseyNumber ageGroup overallRating teamId franchiseId publicProfileSettings",
       )
       .lean();
     if (!student) throw new NotFoundError("Player page");
@@ -283,6 +284,7 @@ export class PublicPlayerUseCases {
       firstName: student.firstName,
       lastName: student.lastName,
       photo: showPhoto ? student.photo : undefined,
+      nationality: student.nationality,
       position: showPosition ? student.position : undefined,
       jerseyNumber: showJerseyNumber ? student.jerseyNumber : undefined,
       ageGroup: showAgeGroup ? student.ageGroup : undefined,

@@ -158,6 +158,7 @@ const GuardianChildDetailPage: React.FC = () => {
                 <span className="font-medium text-nox-high">{teamName ?? profile.ageGroup}</span>
                 {profile.position && <span>· {profile.position}</span>}
                 {profile.jerseyNumber && <span>· #{profile.jerseyNumber}</span>}
+                {profile.nationality && <span>· {profile.nationality}</span>}
               </p>
             </div>
           </div>

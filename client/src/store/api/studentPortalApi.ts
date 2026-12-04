@@ -15,6 +15,7 @@ export interface MyDashboard {
     positions?: string[];
     jerseyNumber?: number;
     dateOfBirth?: string;
+    nationality?: string;
     ageGroup?: string;
     guardian?: { name: string; phone: string; email: string };
     medicalInfo?: {
@@ -141,6 +142,7 @@ export const studentPortalApi = baseApi.injectEndpoints({
         firstName?: string;
         lastName?: string;
         dateOfBirth?: string;
+        nationality?: string;
         position?: string;
         positions?: string[];
         jerseyNumber?: number;
