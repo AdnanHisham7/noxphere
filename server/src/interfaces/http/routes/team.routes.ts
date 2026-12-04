@@ -19,12 +19,15 @@ teamRouter.delete("/:id", authenticate, requirePermission("canManageFranchises")
   req.app.locals.controllers.team.delete(req, res, next);
 });
 
-// Formation presets (accessible by coaches and managers)
+// Formation presets & tactical groups (accessible by coaches and managers)
 teamRouter.post("/:id/formation-presets", authenticate, (req, res, next) => {
   req.app.locals.controllers.team.saveFormationPreset(req, res, next);
 });
 teamRouter.delete("/:id/formation-presets/:presetId", authenticate, (req, res, next) => {
   req.app.locals.controllers.team.deleteFormationPreset(req, res, next);
+});
+teamRouter.put("/:id/tactical-groups", authenticate, (req, res, next) => {
+  req.app.locals.controllers.team.saveTacticalGroups(req, res, next);
 });
 
 // Squad / Roster management

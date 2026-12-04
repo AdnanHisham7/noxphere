@@ -41,6 +41,7 @@ export interface SubmitRegistrationPayload {
     lastName: string;
     dateOfBirth: string;
     gender?: string;
+    nationality?: string;
     ageGroup: string;
     position?: string;
     positions?: string[];

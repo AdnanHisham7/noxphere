@@ -343,6 +343,7 @@ const StudentReportPage: React.FC = () => {
               <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
                 {student.position ?? "Athlete"} · Age Group: {student.ageGroup} · DOB:{" "}
                 {student.dateOfBirth ? new Date(student.dateOfBirth).toLocaleDateString("en-IN") : "—"}
+                {student.nationality ? ` · Nationality: ${student.nationality}` : ""}
               </p>
               <div className="flex items-center gap-2 mt-2">
                 <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-3xs font-mono font-semibold">

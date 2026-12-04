@@ -261,6 +261,7 @@ export class StudentUseCases {
       firstName: dto.firstName,
       lastName: dto.lastName,
       dateOfBirth: new Date(dto.dateOfBirth),
+      nationality: dto.nationality?.trim() || undefined,
       ageGroup: dto.ageGroup,
       jerseyNumber: dto.jerseyNumber,
       jerseySize: dto.jerseySize,
@@ -1074,6 +1075,7 @@ export class StudentUseCases {
         firstName: dto.firstName.trim(),
         lastName: dto.lastName.trim(),
         dateOfBirth: birthDate,
+        nationality: dto.nationality?.trim() || undefined,
         ageGroup,
         position: dto.position || "Forward",
         guardian: dto.guardian || {
@@ -1176,6 +1178,7 @@ export class StudentUseCases {
       firstName: s.firstName,
       lastName: s.lastName,
       dateOfBirth: s.dateOfBirth,
+      nationality: s.nationality,
       ageGroup: s.ageGroup,
       position: s.position,
       photo: s.photo,

@@ -1,5 +1,6 @@
 import { IStudentRepository } from "../../../domain/repositories/IStudentRepository";
 import { StudentModel, StudentDocument } from "../models/Student.model";
+import { TeamModel } from "../models/Team.model";
 import {
   PerformanceModel,
   PerformanceDocument,
@@ -31,7 +32,9 @@ export class StudentRepository implements IStudentRepository {
       query.setOptions({ includeDeleted: true });
     }
     const doc = await query.lean();
-    return doc ? this.toEntity(doc) : null;
+    if (!doc) return null;
+    const activeTeamIds = await this.getActiveTeamIdSet([doc]);
+    return this.toEntity(doc, activeTeamIds);
   }
 
   async findAll(
@@ -51,7 +54,8 @@ export class StudentRepository implements IStudentRepository {
         .lean(),
       StudentModel.countDocuments(query).setOptions(queryOptions),
     ]);
-    return { items: items.map((doc) => this.toEntity(doc)), total };
+    const activeTeamIds = await this.getActiveTeamIdSet(items);
+    return { items: items.map((doc) => this.toEntity(doc, activeTeamIds)), total };
   }
 
   async update(
@@ -148,7 +152,42 @@ export class StudentRepository implements IStudentRepository {
       .sort({ date: -1 });
   }
 
-  private toEntity(doc: any): StudentEntity {
+  private async getActiveTeamIdSet(docs: any[]): Promise<Set<string>> {
+    const teamIds = new Set<string>();
+    for (const doc of docs) {
+      if (doc?.teamId) teamIds.add(doc.teamId.toString());
+      if (Array.isArray(doc?.teamIds)) {
+        for (const tid of doc.teamIds) {
+          if (tid) teamIds.add(tid.toString());
+        }
+      }
+    }
+    if (teamIds.size === 0) return new Set();
+    const active = await TeamModel.find({
+      _id: { $in: Array.from(teamIds) },
+      deletedAt: { $exists: false },
+    })
+      .select("_id")
+      .lean();
+    return new Set(active.map((t) => t._id.toString()));
+  }
+
+  private toEntity(doc: any, activeTeamIds?: Set<string>): StudentEntity {
+    const rawTeamIds = Array.from(
+      new Set([
+        ...(Array.isArray(doc.teamIds) ? doc.teamIds.map((id: any) => id.toString()) : []),
+        ...(doc.teamId ? [doc.teamId.toString()] : []),
+      ]),
+    );
+    const filteredTeamIds = activeTeamIds
+      ? rawTeamIds.filter((tid) => activeTeamIds.has(tid))
+      : rawTeamIds;
+    const rawPrimaryTeamId = doc.teamId?.toString();
+    const filteredPrimaryTeamId =
+      rawPrimaryTeamId && (!activeTeamIds || activeTeamIds.has(rawPrimaryTeamId))
+        ? rawPrimaryTeamId
+        : filteredTeamIds[0];
+
     return {
       id: doc._id.toString(),
       userId: doc.userId.toString(),
@@ -158,16 +197,15 @@ export class StudentRepository implements IStudentRepository {
         id: doc.franchiseId._id?.toString() || doc.franchiseId.toString(),
         name: doc.franchiseId.name,
       } : undefined,
-      teamId: doc.teamId?.toString(),
-      teamIds: Array.isArray(doc.teamIds) && doc.teamIds.length > 0
-        ? doc.teamIds.map((id: any) => id.toString())
-        : (doc.teamId ? [doc.teamId.toString()] : []),
+      teamId: filteredPrimaryTeamId,
+      teamIds: filteredTeamIds,
       coachId: doc.coachId?.toString(),
       guardianIds: doc.guardianIds?.map((id: any) => id.toString()) || [],
       guardian: doc.guardian,
       firstName: doc.firstName,
       lastName: doc.lastName,
       dateOfBirth: doc.dateOfBirth,
+      nationality: doc.nationality,
       ageGroup: doc.ageGroup,
       jerseyNumber: doc.jerseyNumber,
       jerseySize: doc.jerseySize,

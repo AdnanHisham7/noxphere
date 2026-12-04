@@ -100,6 +100,7 @@ import { useUploadImageMutation } from "../../store/api/uploadApi";
 import { PlayerAiPromptModal } from "./PlayerAiPromptModal";
 import { PlayerFeesTab } from "./components/PlayerFeesTab";
 import { computeMajorAndSubmetricSkills } from "./skillMetricsHelper";
+import { NATIONALITIES } from "../../utils/nationalities";
 
 const getRatingColor = (r: number) =>
   r >= 9
@@ -1220,6 +1221,12 @@ const StudentDetailPage: React.FC = () => {
                     </span>
                     <span>•</span>
                     <span>{student.ageGroup || "All"} Division</span>
+                    {student.nationality && (
+                      <>
+                        <span>•</span>
+                        <span>{student.nationality}</span>
+                      </>
+                    )}
                     <span>•</span>
                     <span className="text-volt-600 dark:text-volt-400 font-semibold">
                       {studentTeamName || "Unassigned Squad"}
@@ -2719,6 +2726,10 @@ const StudentDetailPage: React.FC = () => {
                 ),
               },
               {
+                label: "Nationality",
+                value: student.nationality || "Not on file",
+              },
+              {
                 label: "Enrolled",
                 value: new Date(student.enrollmentDate).toLocaleDateString(
                   "en-IN",
@@ -3410,6 +3421,7 @@ const EditStudentModal: React.FC<{ student: Student; onClose: () => void }> = ({
       ? new Date(student.dateOfBirth).toISOString().split("T")[0]
       : "",
   );
+  const [nationality, setNationality] = useState(student.nationality ?? "");
   const [ageGroup, setAgeGroup] = useState(student.ageGroup);
   const initialTeamIds = useMemo(() => {
     const set = new Set<string>();
@@ -3506,6 +3518,7 @@ const EditStudentModal: React.FC<{ student: Student; onClose: () => void }> = ({
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           dateOfBirth: new Date(dob).toISOString(),
+          nationality: nationality || undefined,
           ageGroup,
           teamId: selectedTeamIds[0] || null,
           teamIds: selectedTeamIds,
@@ -3586,7 +3599,7 @@ const EditStudentModal: React.FC<{ student: Student; onClose: () => void }> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Input
                 label="Date of Birth"
                 type="date"
@@ -3600,6 +3613,21 @@ const EditStudentModal: React.FC<{ student: Student; onClose: () => void }> = ({
                 onChange={(e) => setAgeGroup(e.target.value)}
                 options={allCategories}
               />
+              <Select
+                label="Nationality"
+                value={nationality}
+                onChange={(e) => setNationality(e.target.value)}
+              >
+                <option value="">Select nationality</option>
+                {nationality && !NATIONALITIES.includes(nationality) && (
+                  <option value={nationality}>{nationality}</option>
+                )}
+                {NATIONALITIES.map((nat) => (
+                  <option key={nat} value={nat}>
+                    {nat}
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <div>

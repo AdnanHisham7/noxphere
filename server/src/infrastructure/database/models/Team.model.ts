@@ -1,11 +1,23 @@
 import mongoose, { Schema, Document } from "mongoose";
 
+export interface TacticalGroup {
+  id: string;
+  name: string;
+  teamFormat: string;
+  formationType: string;
+  squad: Record<string, string>;
+  subs: string[];
+  x: number;
+  y: number;
+}
+
 export interface FormationPreset {
   id: string;
   label: string;
   formationType: string;
   teamFormat?: string;
   squad: Record<string, string>;
+  groups?: TacticalGroup[];
 }
 
 export interface TeamDocument extends Document {
@@ -21,12 +33,27 @@ export interface TeamDocument extends Document {
   primaryColor?: string;
   secondaryColor?: string;
   formationPresets?: FormationPreset[];
+  tacticalGroups?: TacticalGroup[];
   deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+const TacticalGroupSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+    teamFormat: { type: String, default: "11s" },
+    formationType: { type: String, required: true },
+    squad: { type: Map, of: String, default: {} },
+    subs: { type: [String], default: [] },
+    x: { type: Number, default: 40 },
+    y: { type: Number, default: 40 },
+  },
+  { _id: false },
+);
 
 const TeamSchema = new Schema<TeamDocument>(
   {
@@ -52,7 +79,12 @@ const TeamSchema = new Schema<TeamDocument>(
         formationType: { type: String, required: true },
         teamFormat: { type: String, default: "11s" },
         squad: { type: Map, of: String, required: true },
+        groups: { type: [TacticalGroupSchema], default: undefined },
       }],
+      default: [],
+    },
+    tacticalGroups: {
+      type: [TacticalGroupSchema],
       default: [],
     },
     deletedAt: { type: Date, select: false },

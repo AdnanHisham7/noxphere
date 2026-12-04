@@ -63,6 +63,7 @@ import {
 } from "../../store/api/studentsApi";
 import { useLazyCheckAvailabilityQuery } from "@/store/api/authApi";
 import { calculateAgeCategory, categoriesList } from "@/utils/ageCategory";
+import { NATIONALITIES } from "@/utils/nationalities";
 
 interface PlayerCardContentProps {
   student: Student;
@@ -274,6 +275,18 @@ const StudentsPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [showPhotoCards, setShowPhotoCards] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+
+  const prevFranchiseIdRef = React.useRef(franchiseId);
+  useEffect(() => {
+    if (prevFranchiseIdRef.current !== franchiseId) {
+      prevFranchiseIdRef.current = franchiseId;
+      setSearch("");
+      setFilterTeam("");
+      setFilterAge("");
+      setFilterPlayerStatus("");
+      setFilterSelectionStatus("");
+    }
+  }, [franchiseId]);
 
   const { data: teams } = useListTeamsQuery(
     franchiseId ? { franchiseId } : { academyId: academyId ?? "" },
@@ -1270,6 +1283,7 @@ const AddPlayerModal: React.FC<{
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [dob, setDob] = useState("");
+  const [nationality, setNationality] = useState("");
   const [ageGroup, setAgeGroup] = useState("U-13");
   const [positions, setPositions] = useState<string[]>([]);
   const [jerseyNumber, setJerseyNumber] = useState("");
@@ -1286,6 +1300,7 @@ const AddPlayerModal: React.FC<{
     setFirstName("");
     setLastName("");
     setDob("");
+    setNationality("");
     setAgeGroup("U-13");
     setPositions([]);
     setJerseyNumber("");
@@ -1402,6 +1417,7 @@ const AddPlayerModal: React.FC<{
       firstName,
       lastName,
       dateOfBirth: new Date(dob).toISOString(),
+      nationality: nationality || undefined,
       ageGroup,
       franchiseId,
       teamId: teamId || undefined,
@@ -1524,7 +1540,7 @@ const AddPlayerModal: React.FC<{
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Input
                 label="Date of Birth"
                 type="date"
@@ -1538,6 +1554,18 @@ const AddPlayerModal: React.FC<{
                 onChange={(e) => setAgeGroup(e.target.value)}
                 options={categoriesList}
               />
+              <Select
+                label="Nationality (optional)"
+                value={nationality}
+                onChange={(e) => setNationality(e.target.value)}
+              >
+                <option value="">Select nationality</option>
+                {NATIONALITIES.map((nat) => (
+                  <option key={nat} value={nat}>
+                    {nat}
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <div>

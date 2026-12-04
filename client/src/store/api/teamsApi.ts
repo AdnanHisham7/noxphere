@@ -18,12 +18,24 @@ export interface Team {
   franchise?: { id: string; name: string };
 }
 
+export interface TacticalGroupDto {
+  id: string;
+  name: string;
+  teamFormat: string;
+  formationType: string;
+  squad: Record<string, string>;
+  subs: string[];
+  x: number;
+  y: number;
+}
+
 export interface FormationPreset {
   id: string;
   label: string;
   formationType: string;
   teamFormat?: string;
   squad: Record<string, string>;
+  groups?: TacticalGroupDto[];
 }
 
 export interface TeamDetail extends Omit<Team, "coach"> {
@@ -44,6 +56,7 @@ export interface TeamDetail extends Omit<Team, "coach"> {
     branchName?: string;
   }[];
   formationPresets?: FormationPreset[];
+  tacticalGroups?: TacticalGroupDto[];
 }
 
 export interface CreateTeamBody {
@@ -75,16 +88,16 @@ export const teamsApi = baseApi.injectEndpoints({
     createTeam: builder.mutation<Team, CreateTeamBody>({
       query: (body) => ({ url: "/teams", method: "POST", body }),
       transformResponse: (res: { data: Team }) => res.data,
-      invalidatesTags: ["Team"],
+      invalidatesTags: ["Team", "Dashboard", "Franchise"],
     }),
     updateTeam: builder.mutation<Team, { id: string; body: Partial<CreateTeamBody> }>({
       query: ({ id, body }) => ({ url: `/teams/${id}`, method: "PUT", body }),
       transformResponse: (res: { data: Team }) => res.data,
-      invalidatesTags: ["Team"],
+      invalidatesTags: ["Team", "Dashboard", "Franchise"],
     }),
     deleteTeam: builder.mutation<void, string>({
       query: (id) => ({ url: `/teams/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Team"],
+      invalidatesTags: ["Team", "Dashboard", "Franchise", { type: "Student", id: "LIST" }],
     }),
     saveFormationPreset: builder.mutation<FormationPreset, { teamId: string; preset: FormationPreset }>({
       query: ({ teamId, preset }) => ({
@@ -100,6 +113,15 @@ export const teamsApi = baseApi.injectEndpoints({
         url: `/teams/${teamId}/formation-presets/${presetId}`,
         method: "DELETE",
       }),
+      invalidatesTags: (_r, _e, { teamId }) => [{ type: "Team", id: teamId }],
+    }),
+    saveTacticalGroups: builder.mutation<TacticalGroupDto[], { teamId: string; groups: TacticalGroupDto[] }>({
+      query: ({ teamId, groups }) => ({
+        url: `/teams/${teamId}/tactical-groups`,
+        method: "PUT",
+        body: { groups },
+      }),
+      transformResponse: (res: { data: TacticalGroupDto[] }) => res.data,
       invalidatesTags: (_r, _e, { teamId }) => [{ type: "Team", id: teamId }],
     }),
     addStudentToTeam: builder.mutation<void, { teamId: string; studentId: string }>({
@@ -137,6 +159,7 @@ export const {
   useDeleteTeamMutation,
   useSaveFormationPresetMutation,
   useDeleteFormationPresetMutation,
+  useSaveTacticalGroupsMutation,
   useAddStudentToTeamMutation,
   useRemoveStudentFromTeamMutation,
 } = teamsApi;

@@ -31,12 +31,47 @@ export interface UpdateTeamInput {
   secondaryColor?: string;
 }
 
+export interface TacticalGroupInput {
+  id: string;
+  name: string;
+  teamFormat: string;
+  formationType: string;
+  squad: Record<string, string>;
+  subs: string[];
+  x: number;
+  y: number;
+}
+
 export interface FormationPresetInput {
   id: string;
   label: string;
   formationType: string;
   teamFormat?: string;
   squad: Record<string, string>;
+  groups?: TacticalGroupInput[];
+}
+
+function normalizeSquadMap(squad: unknown): Record<string, string> {
+  if (squad instanceof Map) {
+    return Object.fromEntries(squad);
+  }
+  if (squad && typeof squad === "object") {
+    return { ...(squad as Record<string, string>) };
+  }
+  return {};
+}
+
+function normalizeTacticalGroup(g: any): TacticalGroupInput {
+  return {
+    id: String(g.id),
+    name: String(g.name || "Group A"),
+    teamFormat: String(g.teamFormat || "11s"),
+    formationType: String(g.formationType || "4-2-3-1"),
+    squad: normalizeSquadMap(g.squad),
+    subs: Array.isArray(g.subs) ? g.subs.map(String) : [],
+    x: typeof g.x === "number" ? g.x : 40,
+    y: typeof g.y === "number" ? g.y : 40,
+  };
 }
 
 export class TeamUseCases {
@@ -152,16 +187,52 @@ export class TeamUseCases {
       .populate("franchiseId", "name")
       .lean();
 
-    const formattedStudents = students.map((s: any) => ({
-      ...s,
-      _id: s._id.toString(),
-      franchiseId: s.franchiseId?._id?.toString() || s.franchiseId?.toString(),
-      franchise: s.franchiseId && typeof s.franchiseId === "object" ? {
-        id: s.franchiseId._id?.toString() || s.franchiseId.toString(),
-        name: s.franchiseId.name,
-      } : undefined,
-      branchName: s.franchiseId && typeof s.franchiseId === "object" ? s.franchiseId.name : undefined,
-    }));
+    // Collect all referenced team IDs so deleted teams are never counted in squad badges
+    const referencedTeamIdSet = new Set<string>();
+    for (const s of students as any[]) {
+      if (s.teamId) referencedTeamIdSet.add(s.teamId.toString());
+      if (Array.isArray(s.teamIds)) {
+        for (const tid of s.teamIds) {
+          if (tid) referencedTeamIdSet.add(tid.toString());
+        }
+      }
+    }
+    const activeTeams = referencedTeamIdSet.size > 0
+      ? await TeamModel.find({
+          _id: { $in: Array.from(referencedTeamIdSet) },
+          deletedAt: { $exists: false },
+        })
+          .select("_id")
+          .lean()
+      : [];
+    const activeTeamIds = new Set(activeTeams.map((t) => t._id.toString()));
+
+    const formattedStudents = students.map((s: any) => {
+      const cleanTeamIds = Array.from(
+        new Set([
+          ...(s.teamId ? [s.teamId.toString()] : []),
+          ...(Array.isArray(s.teamIds) ? s.teamIds.map((t: any) => t.toString()) : []),
+        ]),
+      ).filter((tid) => activeTeamIds.has(tid));
+
+      const cleanPrimaryTeamId =
+        s.teamId && activeTeamIds.has(s.teamId.toString())
+          ? s.teamId.toString()
+          : cleanTeamIds[0] || undefined;
+
+      return {
+        ...s,
+        _id: s._id.toString(),
+        teamId: cleanPrimaryTeamId,
+        teamIds: cleanTeamIds,
+        franchiseId: s.franchiseId?._id?.toString() || s.franchiseId?.toString(),
+        franchise: s.franchiseId && typeof s.franchiseId === "object" ? {
+          id: s.franchiseId._id?.toString() || s.franchiseId.toString(),
+          name: s.franchiseId.name,
+        } : undefined,
+        branchName: s.franchiseId && typeof s.franchiseId === "object" ? s.franchiseId.name : undefined,
+      };
+    });
 
     // Normalize formationPresets: squad stored as Mongoose Map, convert to plain object
     const formationPresets = ((team as any).formationPresets ?? []).map((fp: any) => ({
@@ -169,10 +240,13 @@ export class TeamUseCases {
       label: fp.label,
       formationType: fp.formationType,
       teamFormat: fp.teamFormat || "11s",
-      squad: fp.squad instanceof Map
-        ? Object.fromEntries(fp.squad)
-        : (fp.squad && typeof fp.squad === "object" ? { ...fp.squad } : {}),
+      squad: normalizeSquadMap(fp.squad),
+      ...(Array.isArray(fp.groups) && fp.groups.length > 0
+        ? { groups: fp.groups.map(normalizeTacticalGroup) }
+        : {}),
     }));
+
+    const tacticalGroups = ((team as any).tacticalGroups ?? []).map(normalizeTacticalGroup);
 
     return {
       ...team,
@@ -180,6 +254,7 @@ export class TeamUseCases {
       teamFormat: (team as any).teamFormat || "11s",
       students: formattedStudents,
       formationPresets,
+      tacticalGroups,
     };
   }
 
@@ -211,6 +286,37 @@ export class TeamUseCases {
       { $set: { deletedAt: new Date() } },
     );
     if (!team) throw new NotFoundError("Team not found");
+
+    const teamObjId = new mongoose.Types.ObjectId(id);
+    // Clean up deleted team reference from all students so squad counts stay accurate
+    const affectedStudents = await StudentModel.find({
+      $or: [{ teamId: teamObjId }, { teamIds: teamObjId }],
+    })
+      .select("_id teamId teamIds")
+      .lean();
+
+    if (affectedStudents.length > 0) {
+      const bulkOps = affectedStudents.map((s: any) => {
+        const remainingTeamIds = (s.teamIds || []).filter(
+          (tid: any) => tid.toString() !== id,
+        );
+        const update: Record<string, unknown> = {
+          $pull: { teamIds: teamObjId },
+        };
+        if (s.teamId?.toString() === id) {
+          update.$set = {
+            teamId: remainingTeamIds.length > 0 ? remainingTeamIds[0] : null,
+          };
+        }
+        return {
+          updateOne: {
+            filter: { _id: s._id },
+            update,
+          },
+        };
+      });
+      await StudentModel.bulkWrite(bulkOps);
+    }
   }
 
   async saveFormationPreset(teamId: string, preset: FormationPresetInput) {
@@ -229,6 +335,17 @@ export class TeamUseCases {
     await team.save();
 
     return preset;
+  }
+
+  async saveTacticalGroups(teamId: string, groups: TacticalGroupInput[]) {
+    const team = await TeamModel.findOne({ _id: teamId, deletedAt: { $exists: false } });
+    if (!team) throw new NotFoundError("Team not found");
+
+    const normalized = groups.map(normalizeTacticalGroup);
+    (team as any).tacticalGroups = normalized;
+    await team.save();
+
+    return normalized;
   }
 
   async deleteFormationPreset(teamId: string, presetId: string) {

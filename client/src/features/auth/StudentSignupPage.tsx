@@ -26,6 +26,7 @@ import toast from "react-hot-toast";
 import { Select } from "@/components/ui";
 import { calculateAgeCategory, ALL_AGE_GROUPS } from "@/utils/ageCategory";
 import { usePhonePlaceholder } from "@/hooks/usePhonePlaceholder";
+import { NATIONALITIES } from "@/utils/nationalities";
 
 const AGE_GROUPS = ALL_AGE_GROUPS;
 const POSITIONS = ["Forward", "Winger", "Midfielder", "Defensive Midfielder", "Defender", "Full Back", "Goalkeeper"];
@@ -44,6 +45,7 @@ export const StudentSignupPage: React.FC = () => {
     lastName: "",
     dateOfBirth: "",
     gender: "male",
+    nationality: "",
     ageGroup: "U-15",
     position: "Midfielder",
     email: "",
@@ -149,6 +151,7 @@ export const StudentSignupPage: React.FC = () => {
         phone: formData.phone.trim() || undefined,
         dateOfBirth: formData.dateOfBirth,
         gender: formData.gender,
+        nationality: formData.nationality || undefined,
         ageGroup: formData.ageGroup,
         position: formData.position,
         password: formData.password,
@@ -534,19 +537,36 @@ export const StudentSignupPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div>
-                    <Select
-                      label="Preferred Position"
-                      name="position"
-                      value={formData.position}
-                      onChange={handleChange}
-                    >
-                      {POSITIONS.map((pos) => (
-                        <option key={pos} value={pos}>
-                          {pos}
-                        </option>
-                      ))}
-                    </Select>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Select
+                        label="Nationality"
+                        name="nationality"
+                        value={formData.nationality}
+                        onChange={handleChange}
+                      >
+                        <option value="">Select nationality</option>
+                        {NATIONALITIES.map((nat) => (
+                          <option key={nat} value={nat}>
+                            {nat}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div>
+                      <Select
+                        label="Preferred Position"
+                        name="position"
+                        value={formData.position}
+                        onChange={handleChange}
+                      >
+                        {POSITIONS.map((pos) => (
+                          <option key={pos} value={pos}>
+                            {pos}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
                   </div>
 
                   {/* Summary Profile Preview Card */}
@@ -555,7 +575,7 @@ export const StudentSignupPage: React.FC = () => {
                       <Award size={14} className="text-volt-500" />
                       Player Profile Summary
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                       <div>
                         <span className="text-slate-400 block text-2xs uppercase">Name</span>
                         <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
@@ -566,6 +586,12 @@ export const StudentSignupPage: React.FC = () => {
                         <span className="text-slate-400 block text-2xs uppercase">Email</span>
                         <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
                           {formData.email || "—"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-2xs uppercase">Nationality</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
+                          {formData.nationality || "—"}
                         </span>
                       </div>
                       <div>

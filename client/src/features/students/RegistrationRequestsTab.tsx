@@ -8,6 +8,7 @@ import {
   useRejectRegistrationRequestMutation,
 } from "@/store/api/studentsApi";
 import { Button, Modal, Badge, EmptyState, Select } from "@/components/ui";
+import { NATIONALITIES } from "@/utils/nationalities";
 import {
   CheckCircle2,
   XCircle,
@@ -64,6 +65,7 @@ export const RegistrationRequestsTab: React.FC<RegistrationRequestsTabProps> = (
     position: "Midfielder",
     firstName: "",
     lastName: "",
+    nationality: "",
   });
 
   // Reject Modal State
@@ -82,6 +84,7 @@ export const RegistrationRequestsTab: React.FC<RegistrationRequestsTabProps> = (
       position: req.studentDetails?.position || "Midfielder",
       firstName: req.studentDetails?.firstName || "",
       lastName: req.studentDetails?.lastName || "",
+      nationality: req.studentDetails?.nationality || "",
     });
   };
 
@@ -102,6 +105,7 @@ export const RegistrationRequestsTab: React.FC<RegistrationRequestsTabProps> = (
           studentDetails: {
             firstName: approvalForm.firstName.trim(),
             lastName: approvalForm.lastName.trim(),
+            nationality: approvalForm.nationality || undefined,
           },
         },
       }).unwrap();
@@ -241,6 +245,7 @@ export const RegistrationRequestsTab: React.FC<RegistrationRequestsTabProps> = (
                       {r.studentDetails?.dateOfBirth && (
                         <div className="text-2xs font-normal text-slate-500">
                           DOB: {new Date(r.studentDetails.dateOfBirth).toLocaleDateString()}
+                          {r.studentDetails?.nationality ? ` · ${r.studentDetails.nationality}` : ""}
                         </div>
                       )}
                     </td>
@@ -342,7 +347,7 @@ export const RegistrationRequestsTab: React.FC<RegistrationRequestsTabProps> = (
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="label">First Name</label>
                 <input
@@ -362,6 +367,24 @@ export const RegistrationRequestsTab: React.FC<RegistrationRequestsTabProps> = (
                   onChange={(e) => setApprovalForm({ ...approvalForm, lastName: e.target.value })}
                   className="input text-xs"
                 />
+              </div>
+              <div>
+                <Select
+                  label="Nationality"
+                  value={approvalForm.nationality}
+                  onChange={(e) => setApprovalForm({ ...approvalForm, nationality: e.target.value })}
+                  className="text-xs"
+                >
+                  <option value="">Select nationality</option>
+                  {approvalForm.nationality && !NATIONALITIES.includes(approvalForm.nationality) && (
+                    <option value={approvalForm.nationality}>{approvalForm.nationality}</option>
+                  )}
+                  {NATIONALITIES.map((nat) => (
+                    <option key={nat} value={nat}>
+                      {nat}
+                    </option>
+                  ))}
+                </Select>
               </div>
             </div>
 

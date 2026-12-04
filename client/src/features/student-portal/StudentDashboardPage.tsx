@@ -46,6 +46,7 @@ import { NfcPlayerCardSection } from "./NfcPlayerCardSection";
 import { AcceptSquadInvitationModal } from "./AcceptSquadInvitationModal";
 import { formatCurrency } from "../../utils/currency";
 import { useHighlightEffect } from "../../hooks/useEntityHighlight";
+import { NATIONALITIES } from "../../utils/nationalities";
 
 const StudentDashboardPage: React.FC = () => {
   useHighlightEffect();
@@ -97,6 +98,7 @@ const StudentDashboardPage: React.FC = () => {
     firstName: "",
     lastName: "",
     dateOfBirth: "",
+    nationality: "",
     position: "",
     jerseyNumber: "",
     photo: "",
@@ -124,6 +126,7 @@ const StudentDashboardPage: React.FC = () => {
         dateOfBirth: data.profile.dateOfBirth
           ? new Date(data.profile.dateOfBirth).toISOString().split("T")[0]
           : "",
+        nationality: data.profile.nationality || "",
         position: data.profile.position || "",
         jerseyNumber:
           data.profile.jerseyNumber !== undefined
@@ -187,6 +190,7 @@ const StudentDashboardPage: React.FC = () => {
         firstName: profileForm.firstName.trim(),
         lastName: profileForm.lastName.trim(),
         dateOfBirth: profileForm.dateOfBirth || undefined,
+        nationality: profileForm.nationality || undefined,
         position: profileForm.position || undefined,
         jerseyNumber: profileForm.jerseyNumber
           ? parseInt(profileForm.jerseyNumber, 10)
@@ -790,21 +794,45 @@ const StudentDashboardPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="text-2xs uppercase tracking-wider text-nox-low font-mono block mb-1">
-                        Date of Birth
-                      </label>
-                      <input
-                        type="date"
-                        value={profileForm.dateOfBirth}
-                        onChange={(e) =>
-                          setProfileForm((p) => ({
-                            ...p,
-                            dateOfBirth: e.target.value,
-                          }))
-                        }
-                        className="input text-xs w-full"
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-2xs uppercase tracking-wider text-nox-low font-mono block mb-1">
+                          Date of Birth
+                        </label>
+                        <input
+                          type="date"
+                          value={profileForm.dateOfBirth}
+                          onChange={(e) =>
+                            setProfileForm((p) => ({
+                              ...p,
+                              dateOfBirth: e.target.value,
+                            }))
+                          }
+                          className="input text-xs w-full"
+                        />
+                      </div>
+                      <div>
+                        <Select
+                          label="Nationality"
+                          value={profileForm.nationality}
+                          onChange={(e) =>
+                            setProfileForm((p) => ({
+                              ...p,
+                              nationality: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Select nationality</option>
+                          {profileForm.nationality && !NATIONALITIES.includes(profileForm.nationality) && (
+                            <option value={profileForm.nationality}>{profileForm.nationality}</option>
+                          )}
+                          {NATIONALITIES.map((nat) => (
+                            <option key={nat} value={nat}>
+                              {nat}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 pt-1">

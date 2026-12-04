@@ -60,6 +60,7 @@ export interface StudentEntity {
   firstName: string;
   lastName: string;
   dateOfBirth: Date;
+  nationality?: string;
   ageGroup: string;
   jerseyNumber?: number;
   jerseySize?: string;

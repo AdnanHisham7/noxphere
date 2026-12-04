@@ -104,6 +104,7 @@ export class StudentPortalUseCases {
         positions: student.positions,
         jerseyNumber: student.jerseyNumber,
         dateOfBirth: student.dateOfBirth,
+        nationality: student.nationality,
         ageGroup: student.ageGroup,
         guardian: student.guardian,
         medicalInfo: {
@@ -129,6 +130,7 @@ export class StudentPortalUseCases {
       firstName?: string;
       lastName?: string;
       dateOfBirth?: string;
+      nationality?: string;
       position?: string;
       positions?: string[];
       jerseyNumber?: number;
@@ -156,6 +158,9 @@ export class StudentPortalUseCases {
 
     if (dto.firstName) student.firstName = dto.firstName.trim();
     if (dto.lastName) student.lastName = dto.lastName.trim();
+    if (dto.nationality !== undefined) {
+      student.nationality = dto.nationality.trim() || undefined;
+    }
     if (dto.position) {
       student.position = dto.position;
       student.positions = [dto.position];

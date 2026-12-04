@@ -220,6 +220,11 @@ export const PublicPlayerPage: React.FC = () => {
                 <h1 className="font-display font-black text-slate-900 dark:text-white text-2xl uppercase tracking-tight leading-tight">
                   {player.firstName} {player.lastName}
                 </h1>
+                {player.nationality && (
+                  <p className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {player.nationality}
+                  </p>
+                )}
 
                 {player.isFreeAgent ? (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider">

@@ -82,6 +82,7 @@ const TeamManagePage: React.FC = () => {
   const players: Player[] = team.students.map((s, idx) => ({
     id: s._id,
     name: `${s.firstName} ${s.lastName}`,
+    firstName: s.firstName,
     rating: toCardRating(s.overallRating ?? 0),
     position: toTacticalPosition(s.position),
     squadNumber: s.jerseyNumber ?? idx + 1,
@@ -90,8 +91,9 @@ const TeamManagePage: React.FC = () => {
   }));
 
   return (
-    <div className="h-[calc(100vh-4rem)] p-4">
+    <div className="h-full min-h-[580px]">
       <ManageTeamView
+        key={id}
         teamId={id!}
         teamName={team.name}
         branchName={team.franchise?.name}
@@ -104,6 +106,7 @@ const TeamManagePage: React.FC = () => {
         onGenerateReport={() => setIsReportOpen(true)}
         onManageRoster={() => setIsRosterOpen(true)}
         initialFormationPresets={(team.formationPresets ?? []) as any}
+        initialTacticalGroups={(team.tacticalGroups ?? []) as any}
         initialTeamFormat={(team.teamFormat as any) || "11s"}
       />
 

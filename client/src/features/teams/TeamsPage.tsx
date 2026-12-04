@@ -804,12 +804,19 @@ export const TeamRosterModal: React.FC<{
                       <p className="text-[10px] text-slate-500 font-mono mt-0.5">
                         {s.position || "Player"} · {s.attendancePercentage}%
                         attendance
-                        {Array.isArray((s as any).teamIds) &&
-                          (s as any).teamIds.length > 1 && (
+                        {(() => {
+                          const uniqueSquads = Array.from(
+                            new Set([
+                              ...(s.teamId ? [s.teamId] : []),
+                              ...(Array.isArray((s as any).teamIds) ? (s as any).teamIds : []),
+                            ].filter(Boolean)),
+                          );
+                          return uniqueSquads.length > 1 ? (
                             <span className="text-volt-600 dark:text-volt-400 font-semibold ml-1.5">
-                              · In {(s as any).teamIds.length} squads
+                              · In {uniqueSquads.length} squads
                             </span>
-                          )}
+                          ) : null;
+                        })()}
                       </p>
                     </div>
                     {canManage && (
@@ -923,18 +930,26 @@ export const TeamRosterModal: React.FC<{
                         <span className="text-[10px] text-slate-500">
                           {s.ageGroup}
                         </span>
-                        {s.teamId || (s.teamIds && s.teamIds.length > 0) ? (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono font-medium">
-                            In{" "}
-                            {s.teamIds && s.teamIds.length > 1
-                              ? `${s.teamIds.length} squads`
-                              : "1 squad"}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            Unassigned
-                          </span>
-                        )}
+                        {(() => {
+                          const uniqueSquads = Array.from(
+                            new Set([
+                              ...(s.teamId ? [s.teamId] : []),
+                              ...(Array.isArray(s.teamIds) ? s.teamIds : []),
+                            ].filter(Boolean)),
+                          );
+                          return uniqueSquads.length > 0 ? (
+                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono font-medium">
+                              In{" "}
+                              {uniqueSquads.length > 1
+                                ? `${uniqueSquads.length} squads`
+                                : "1 squad"}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              Unassigned
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                     {canManage && (

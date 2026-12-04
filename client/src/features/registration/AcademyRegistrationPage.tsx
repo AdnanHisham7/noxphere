@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { calculateAgeCategory, ALL_AGE_GROUPS } from "@/utils/ageCategory";
+import { NATIONALITIES } from "@/utils/nationalities";
 
 const AGE_GROUPS = ALL_AGE_GROUPS;
 const POSITIONS = [
@@ -84,6 +85,7 @@ export const AcademyRegistrationPage: React.FC = () => {
     lastName: "",
     dateOfBirth: "",
     gender: "male",
+    nationality: "",
     ageGroup: "U-15",
     position: "Midfielder",
     jerseyNumber: "",
@@ -240,6 +242,7 @@ export const AcademyRegistrationPage: React.FC = () => {
           firstName: res.student.firstName || prev.firstName,
           lastName: res.student.lastName || prev.lastName,
           dateOfBirth: prefillDob || prev.dateOfBirth,
+          nationality: res.student.nationality || prev.nationality,
           ageGroup:
             res.student.ageGroup ||
             (prefillDob ? calculateAgeCategory(prefillDob) : prev.ageGroup),
@@ -319,6 +322,7 @@ export const AcademyRegistrationPage: React.FC = () => {
           lastName: studentDetails.lastName.trim(),
           dateOfBirth: studentDetails.dateOfBirth,
           gender: studentDetails.gender,
+          nationality: studentDetails.nationality || undefined,
           ageGroup: studentDetails.ageGroup,
           position: studentDetails.position,
           jerseyNumber: studentDetails.jerseyNumber
@@ -775,7 +779,7 @@ export const AcademyRegistrationPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div>
                         <Select
                           label="Preferred Position"
@@ -790,6 +794,25 @@ export const AcademyRegistrationPage: React.FC = () => {
                           {POSITIONS.map((p) => (
                             <option key={p} value={p}>
                               {p}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div>
+                        <Select
+                          label="Nationality"
+                          value={studentDetails.nationality}
+                          onChange={(e) =>
+                            setStudentDetails({
+                              ...studentDetails,
+                              nationality: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Select nationality</option>
+                          {NATIONALITIES.map((nat) => (
+                            <option key={nat} value={nat}>
+                              {nat}
                             </option>
                           ))}
                         </Select>
@@ -1060,9 +1083,9 @@ export const AcademyRegistrationPage: React.FC = () => {
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 font-mono text-2xs block">Gender</span>
+                        <span className="text-slate-400 font-mono text-2xs block">Gender / Nationality</span>
                         <span className="text-slate-800 dark:text-slate-200 font-medium capitalize">
-                          {studentDetails.gender}
+                          {studentDetails.gender}{studentDetails.nationality ? ` · ${studentDetails.nationality}` : ""}
                         </span>
                       </div>
                     </div>

@@ -315,16 +315,17 @@ export class DashboardUseCases {
 
   async getTeamHealth(params: { franchiseId?: string; academyId?: string }) {
     const franchiseIds = await this.getQueryFranchiseIds(params);
-    const teams = await TeamModel.find({ franchiseId: { $in: franchiseIds } }).populate(
-      "coachId",
-      "firstName lastName",
-    );
+    const teams = await TeamModel.find({
+      franchiseId: { $in: franchiseIds },
+      deletedAt: { $exists: false },
+    }).populate("coachId", "firstName lastName");
 
     return Promise.all(
       teams.map(async (team: any) => {
-        const students = await StudentModel.find({ teamId: team._id, isActive: true }).select(
-          "attendancePercentage overallRating",
-        );
+        const students = await StudentModel.find({
+          $or: [{ teamId: team._id }, { teamIds: team._id }],
+          isActive: true,
+        }).select("attendancePercentage overallRating");
         const attendance =
           students.length > 0
             ? students.reduce((s, st) => s + (st.attendancePercentage || 0), 0) / students.length

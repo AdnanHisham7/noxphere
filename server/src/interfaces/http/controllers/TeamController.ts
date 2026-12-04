@@ -79,7 +79,7 @@ export class TeamController {
   saveFormationPreset = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { id } = req.params;
-      const { id: presetId, label, formationType, squad } = req.body;
+      const { id: presetId, label, formationType, teamFormat, squad, groups } = req.body;
       if (!presetId || !label || !formationType || !squad) {
         throw new BadRequestError("id, label, formationType, and squad are required");
       }
@@ -87,9 +87,25 @@ export class TeamController {
         id: presetId,
         label,
         formationType,
+        teamFormat,
         squad,
+        groups,
       });
       ResponseHandler.success(res, preset, "Formation preset saved");
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  saveTacticalGroups = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const { groups } = req.body;
+      if (!Array.isArray(groups)) {
+        throw new BadRequestError("groups array is required");
+      }
+      const saved = await this.teamUseCases.saveTacticalGroups(id, groups);
+      ResponseHandler.success(res, saved, "Tactical groups saved");
     } catch (err) {
       next(err);
     }
