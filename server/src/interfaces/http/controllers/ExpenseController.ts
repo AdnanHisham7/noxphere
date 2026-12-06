@@ -40,11 +40,19 @@ export class ExpenseController {
     throw new BadRequestError("Unable to resolve academyId. Please provide academyId or franchiseId.");
   }
 
+  private resolveFranchiseId(req: Request, provided?: string): string | undefined {
+    if (req.user?.franchiseId) {
+      return req.user.franchiseId;
+    }
+    return provided && provided !== "all" ? provided : undefined;
+  }
+
   createExpense = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const academyId = await this.resolveAcademyId(req);
       const user = await this.getUserContext(req);
-      const expense = await this.useCases.createExpense({ ...req.body, academyId }, user);
+      const franchiseId = this.resolveFranchiseId(req, req.body?.franchiseId);
+      const expense = await this.useCases.createExpense({ ...req.body, academyId, franchiseId }, user);
       ResponseHandler.created(res, expense, "Expense created successfully");
     } catch (err) {
       next(err);
@@ -56,7 +64,7 @@ export class ExpenseController {
       const academyId = await this.resolveAcademyId(req);
       const result = await this.useCases.listExpenses({
         academyId,
-        franchiseId: req.query.franchiseId as string,
+        franchiseId: this.resolveFranchiseId(req, req.query.franchiseId as string),
         type: req.query.type as string,
         verificationStatus: req.query.verificationStatus as string,
         category: req.query.category as string,
@@ -129,7 +137,7 @@ export class ExpenseController {
       const academyId = await this.resolveAcademyId(req);
       const result = await this.useCases.listStocks({
         academyId,
-        franchiseId: req.query.franchiseId as string,
+        franchiseId: this.resolveFranchiseId(req, req.query.franchiseId as string),
         status: req.query.status as string,
         category: req.query.category as string,
         search: req.query.search as string,
@@ -153,7 +161,8 @@ export class ExpenseController {
     try {
       const academyId = await this.resolveAcademyId(req);
       const user = await this.getUserContext(req);
-      const item = await this.useCases.createStock({ ...req.body, academyId }, user);
+      const franchiseId = this.resolveFranchiseId(req, req.body?.franchiseId);
+      const item = await this.useCases.createStock({ ...req.body, academyId, franchiseId }, user);
       ResponseHandler.created(res, item, "Stock item created successfully");
     } catch (err) {
       next(err);
@@ -195,7 +204,8 @@ export class ExpenseController {
     try {
       const academyId = await this.resolveAcademyId(req);
       const user = await this.getUserContext(req);
-      const income = await this.useCases.createIncome({ ...req.body, academyId }, user);
+      const franchiseId = this.resolveFranchiseId(req, req.body?.franchiseId);
+      const income = await this.useCases.createIncome({ ...req.body, academyId, franchiseId }, user);
       ResponseHandler.created(res, income, "Income recorded successfully");
     } catch (err) {
       next(err);
@@ -207,7 +217,7 @@ export class ExpenseController {
       const academyId = await this.resolveAcademyId(req);
       const incomes = await this.useCases.listIncomes({
         academyId,
-        franchiseId: req.query.franchiseId as string,
+        franchiseId: this.resolveFranchiseId(req, req.query.franchiseId as string),
         startDate: req.query.startDate as string,
         endDate: req.query.endDate as string,
       });
@@ -234,7 +244,7 @@ export class ExpenseController {
       const timeframe = (req.query.timeframe as any) || "month";
       const report = await this.useCases.getAnalyticsReport({
         academyId,
-        franchiseId: req.query.franchiseId as string,
+        franchiseId: this.resolveFranchiseId(req, req.query.franchiseId as string),
         timeframe,
         date: req.query.date as string,
         month: req.query.month as string,

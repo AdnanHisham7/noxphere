@@ -47,7 +47,7 @@ const FranchiseSwitcher: React.FC = () => {
   const switcherRef = useRef<HTMLDivElement>(null);
   useClickOutside(switcherRef, () => setOpen(false), open);
   const { user } = useSelector((s: RootState) => s.auth);
-  const isFranchiseManager = (user?.role === "manager" || user?.role === "operational_manager") && !!user?.franchiseId;
+  const isFranchiseManager = (user?.role === "manager" || user?.role === "operational_manager" || user?.role === "employee") && !!user?.franchiseId;
 
   // Resolve the current franchise's academy, then list sibling franchises
   // under that same academy so a manager/coach can switch between them.

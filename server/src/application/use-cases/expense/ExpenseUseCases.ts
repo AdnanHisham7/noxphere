@@ -105,9 +105,17 @@ export class ExpenseUseCases {
       if (!finalAmount || finalAmount <= 0) throw new BadRequestError("Amount must be greater than 0");
     }
 
+    let resolvedFranchiseId = input.franchiseId;
+    if (!resolvedFranchiseId && input.type === "purchase" && input.stockItemId) {
+      const linkedStock = await StockItemModel.findById(input.stockItemId).select("franchiseId").lean();
+      if (linkedStock?.franchiseId) {
+        resolvedFranchiseId = linkedStock.franchiseId.toString();
+      }
+    }
+
     const expense = new ExpenseModel({
       academyId: new mongoose.Types.ObjectId(input.academyId),
-      franchiseId: input.franchiseId ? new mongoose.Types.ObjectId(input.franchiseId) : undefined,
+      franchiseId: resolvedFranchiseId ? new mongoose.Types.ObjectId(resolvedFranchiseId) : undefined,
       type: input.type,
       itemName: input.itemName?.trim(),
       category: input.category || (input.type === "purchase" ? "Equipment" : "Miscellaneous"),
@@ -155,14 +163,20 @@ export class ExpenseUseCases {
     let stockItem: StockItemDocument | null = null;
     if (expense.stockItemId) {
       stockItem = await StockItemModel.findById(expense.stockItemId);
+      if (stockItem && !expense.franchiseId && stockItem.franchiseId) {
+        expense.franchiseId = stockItem.franchiseId;
+      }
     }
 
     if (!stockItem) {
-      // Find matching item by academy and name
+      // Find matching item by academy, branch scope, and name
+      const escapedName = (expense.itemName?.trim() || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       stockItem = await StockItemModel.findOne({
         academyId: expense.academyId,
-        ...(expense.franchiseId ? { franchiseId: expense.franchiseId } : {}),
-        name: { $regex: new RegExp(`^${expense.itemName?.trim()}$`, "i") },
+        ...(expense.franchiseId
+          ? { franchiseId: expense.franchiseId }
+          : { $or: [{ franchiseId: { $exists: false } }, { franchiseId: null }] }),
+        name: { $regex: new RegExp(`^${escapedName}$`, "i") },
       });
     }
 

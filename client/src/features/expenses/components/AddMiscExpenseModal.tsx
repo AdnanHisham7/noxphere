@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Modal, Button, Input, Select } from "../../../components/ui";
 import { useCreateExpenseMutation } from "../../../store/api/expenseApi";
 import { useCurrency } from "../../../hooks/useCurrency";
@@ -10,6 +10,7 @@ interface AddMiscExpenseModalProps {
   onClose: () => void;
   academyId: string;
   franchiseId?: string;
+  franchises?: { id: string; name: string }[];
 }
 
 const MISC_CATEGORIES = [
@@ -41,10 +42,12 @@ export const AddMiscExpenseModal: React.FC<AddMiscExpenseModalProps> = ({
   onClose,
   academyId,
   franchiseId,
+  franchises,
 }) => {
   const { currencySymbol } = useCurrency();
   const [createExpense, { isLoading }] = useCreateExpenseMutation();
 
+  const [targetFranchiseId, setTargetFranchiseId] = useState<string>(franchiseId || "");
   const [title, setTitle] = useState<string>("");
   const [category, setCategory] = useState<string>("Utilities (Electricity & Water)");
   const [amount, setAmount] = useState<number>(0);
@@ -53,6 +56,10 @@ export const AddMiscExpenseModal: React.FC<AddMiscExpenseModalProps> = ({
   const [date, setDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [paymentMethod, setPaymentMethod] = useState<string>("bank_transfer");
   const [notes, setNotes] = useState<string>("");
+
+  useEffect(() => {
+    setTargetFranchiseId(franchiseId && franchiseId !== "all" ? franchiseId : "");
+  }, [franchiseId, isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,10 +72,17 @@ export const AddMiscExpenseModal: React.FC<AddMiscExpenseModalProps> = ({
       return;
     }
 
+    const resolvedFranchiseId =
+      franchiseId && franchiseId !== "all"
+        ? franchiseId
+        : targetFranchiseId && targetFranchiseId !== "all"
+        ? targetFranchiseId
+        : undefined;
+
     try {
       await createExpense({
         academyId,
-        franchiseId: franchiseId && franchiseId !== "all" ? franchiseId : undefined,
+        franchiseId: resolvedFranchiseId,
         type: "miscellaneous",
         title: title.trim(),
         category,
@@ -115,6 +129,23 @@ export const AddMiscExpenseModal: React.FC<AddMiscExpenseModalProps> = ({
             required
           />
         </div>
+
+        {(!franchiseId || franchiseId === "all") && franchises && franchises.length > 0 && (
+          <div>
+            <Select
+              label="Branch (Optional)"
+              value={targetFranchiseId}
+              onChange={(e) => setTargetFranchiseId(e.target.value)}
+            >
+              <option value="">Academy-wide (All Branches)</option>
+              {franchises.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

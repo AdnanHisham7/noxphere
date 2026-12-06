@@ -1,7 +1,8 @@
 // src/features/expenses/ExpenseManagementPage.tsx
 import React, { useState, useMemo } from "react";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "../../store";
+import { setActiveFranchise, clearActiveFranchise } from "../../store/slices/uiSlice";
 import { useCurrentAcademyId } from "../../hooks/useCurrentAcademyId";
 import { useCurrentFranchiseId } from "../../hooks/useCurrentFranchiseId";
 import { useGetFranchisesQuery } from "../../store/api/franchiseApi";
@@ -106,15 +107,25 @@ const formatDateSafe = (dateVal?: string | Date, formatPattern = "dd MMM yyyy") 
 };
 
 export const ExpenseManagementPage: React.FC = () => {
+  const dispatch = useDispatch();
   const { user } = useSelector((s: RootState) => s.auth);
   const activeAcademyId = useCurrentAcademyId();
   const currentFranchiseId = useCurrentFranchiseId();
   const { format: formatMoney, currencySymbol } = useCurrency();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
-  const [selectedFranchiseId, setSelectedFranchiseId] = useState<string>(
-    user?.franchiseId || currentFranchiseId || "all"
-  );
+  const selectedFranchiseId = user?.franchiseId || currentFranchiseId || "all";
+
+  const handleFranchiseChange = (nextFranchiseId: string) => {
+    if (user?.franchiseId) return;
+    if (!nextFranchiseId || nextFranchiseId === "all") {
+      sessionStorage.setItem("overview_selected", "true");
+      dispatch(clearActiveFranchise());
+    } else {
+      sessionStorage.removeItem("overview_selected");
+      dispatch(setActiveFranchise(nextFranchiseId));
+    }
+  };
 
   // Timeframe filters for Overview and Reports
   const [timeframe, setTimeframe] = useState<"day" | "month" | "year" | "lifetime" | "custom">("month");
@@ -165,6 +176,14 @@ export const ExpenseManagementPage: React.FC = () => {
     selectedFranchiseId === "all"
       ? "All Branches"
       : franchiseNameMap.get(selectedFranchiseId) || "Selected Branch";
+
+  const isAllBranches = selectedFranchiseId === "all";
+  const getBranchLabel = (franchiseRef?: { _id?: string; name?: string } | string | null) => {
+    if (!franchiseRef) return "Academy-wide";
+    if (typeof franchiseRef === "object" && franchiseRef.name) return franchiseRef.name;
+    if (typeof franchiseRef === "string") return franchiseNameMap.get(franchiseRef) || "Branch";
+    return "Branch";
+  };
 
   // Queries
   const { data: reportData, isLoading: isReportLoading } = useGetAnalyticsReportQuery(
@@ -294,7 +313,11 @@ export const ExpenseManagementPage: React.FC = () => {
       {/* ─── Top Header & Controls ────────────────────────────────────────────── */}
       <PageHeader
         breakpoint="xl"
-        eyebrow="Financial Management"
+        eyebrow={
+          selectedFranchiseId === "all"
+            ? "Financial Management • All Branches"
+            : `Financial Management • ${activeFranchiseName}`
+        }
         title="Expense & Stock Management"
         subtitle={
           <span className="block max-w-3xl">
@@ -308,7 +331,7 @@ export const ExpenseManagementPage: React.FC = () => {
                 <Select
                   icon={<Building2 className="w-3.5 h-3.5 text-slate-400" />}
                   value={selectedFranchiseId}
-                  onChange={(e) => setSelectedFranchiseId(e.target.value)}
+                  onChange={(e) => handleFranchiseChange(e.target.value)}
                   className="text-xs py-1.5 sm:py-2"
                 >
                   <option value="all">All Branches</option>
@@ -859,10 +882,19 @@ export const ExpenseManagementPage: React.FC = () => {
                               Linked to Stock: {p.stockItemId.name}
                             </span>
                           )}
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
                             <span>{p.category}</span>
                             <span>•</span>
                             <span className="font-mono">{format(new Date(p.date), "dd MMM yyyy")}</span>
+                            {isAllBranches && (
+                              <>
+                                <span>•</span>
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-pitch-800 text-slate-600 dark:text-slate-300 font-medium text-[10px]">
+                                  <Building2 size={10} />
+                                  {getBranchLabel(p.franchiseId)}
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                         <div className="shrink-0">
@@ -975,6 +1007,11 @@ export const ExpenseManagementPage: React.FC = () => {
                             </td>
                             <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
                               {p.itemName}
+                              {isAllBranches && (
+                                <span className="block text-[10px] text-slate-500 font-normal mt-0.5">
+                                  Branch: {getBranchLabel(p.franchiseId)}
+                                </span>
+                              )}
                               {p.stockItemId && (
                                 <span className="block text-[10px] text-field-500 font-normal">
                                   Linked to Stock: {p.stockItemId.name}
@@ -1163,12 +1200,21 @@ export const ExpenseManagementPage: React.FC = () => {
                           <h4 className="font-bold text-sm text-slate-900 dark:text-white truncate">
                             {item.name}
                           </h4>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
                             <span>{item.category}</span>
                             {item.sku && (
                               <>
                                 <span>•</span>
                                 <span className="font-mono">SKU: {item.sku}</span>
+                              </>
+                            )}
+                            {isAllBranches && (
+                              <>
+                                <span>•</span>
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-pitch-800 text-slate-600 dark:text-slate-300 font-medium text-[10px]">
+                                  <Building2 size={10} />
+                                  {getBranchLabel(item.franchiseId)}
+                                </span>
                               </>
                             )}
                           </div>
@@ -1310,6 +1356,11 @@ export const ExpenseManagementPage: React.FC = () => {
                               <span className="font-bold text-slate-900 dark:text-white block">
                                 {item.name}
                               </span>
+                              {isAllBranches && (
+                                <span className="block text-[10px] text-slate-500">
+                                  Branch: {getBranchLabel(item.franchiseId)}
+                                </span>
+                              )}
                               {item.sku && (
                                 <span className="text-[10px] font-mono text-slate-400">
                                   SKU: {item.sku}
@@ -1480,10 +1531,19 @@ export const ExpenseManagementPage: React.FC = () => {
                             {exp.notes}
                           </p>
                         )}
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1">
+                        <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1 flex-wrap">
                           <span className="font-medium text-slate-700 dark:text-slate-300">{exp.category}</span>
                           <span>•</span>
                           <span className="font-mono">{format(new Date(exp.date), "dd MMM yyyy")}</span>
+                          {isAllBranches && (
+                            <>
+                              <span>•</span>
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-pitch-800 text-slate-600 dark:text-slate-300 font-medium text-[10px]">
+                                <Building2 size={10} />
+                                {getBranchLabel(exp.franchiseId)}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -1543,6 +1603,11 @@ export const ExpenseManagementPage: React.FC = () => {
                           </td>
                           <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
                             {exp.title}
+                            {isAllBranches && (
+                              <span className="block text-[10px] text-slate-500 font-normal mt-0.5">
+                                Branch: {getBranchLabel(exp.franchiseId)}
+                              </span>
+                            )}
                             {exp.notes && (
                               <span className="block text-[11px] text-slate-400 font-normal truncate max-w-xs">
                                 {exp.notes}
@@ -1638,7 +1703,10 @@ export const ExpenseManagementPage: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="font-bold text-slate-900 dark:text-white block text-sm">{inc.source}</span>
-                          <span className="text-[11px] text-slate-500">{inc.category} • {format(new Date(inc.date), "dd MMM yyyy")}</span>
+                          <span className="text-[11px] text-slate-500">
+                            {inc.category} • {format(new Date(inc.date), "dd MMM yyyy")}
+                            {isAllBranches ? ` • ${getBranchLabel(inc.franchiseId)}` : ""}
+                          </span>
                         </div>
                         <span className="text-base font-extrabold text-field-500 tabular-nums shrink-0">
                           {formatMoney(inc.amount)}
@@ -1680,7 +1748,14 @@ export const ExpenseManagementPage: React.FC = () => {
                           <td className="px-4 py-2.5 tabular-nums text-slate-500">
                             {format(new Date(inc.date), "dd MMM yyyy")}
                           </td>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">{inc.source}</td>
+                          <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">
+                            {inc.source}
+                            {isAllBranches && (
+                              <span className="block text-[10px] text-slate-500 font-normal">
+                                Branch: {getBranchLabel(inc.franchiseId)}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5 text-slate-500">{inc.category}</td>
                           <td className="px-4 py-2.5 text-right font-extrabold text-field-500 tabular-nums">
                             {formatMoney(inc.amount)}
@@ -1730,6 +1805,11 @@ export const ExpenseManagementPage: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="font-bold text-slate-900 dark:text-white text-sm block">{f.studentName}</span>
+                          {isAllBranches && f.franchiseName && (
+                            <span className="text-[10px] text-slate-500 block">
+                              Branch: {f.franchiseName}
+                            </span>
+                          )}
                           <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300 block">
                             {f.itemLabel || f.feeTitle || formatPlanTypeLabel(f.feeType)}
                           </span>
@@ -1769,7 +1849,14 @@ export const ExpenseManagementPage: React.FC = () => {
                           <td className="px-4 py-2.5 tabular-nums text-slate-500 font-mono text-[11px]">
                             {format(new Date(f.paidAt), "dd MMM yyyy")}
                           </td>
-                          <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-white">{f.studentName}</td>
+                          <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-white">
+                            {f.studentName}
+                            {isAllBranches && f.franchiseName && (
+                              <span className="block text-[10px] text-slate-500 font-normal">
+                                Branch: {f.franchiseName}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5 font-medium text-slate-700 dark:text-slate-300">
                             {f.itemLabel || f.feeTitle || formatPlanTypeLabel(f.feeType)}
                           </td>
@@ -1875,18 +1962,28 @@ export const ExpenseManagementPage: React.FC = () => {
               )}
 
               <div>
-                <Select
-                  label="Target Branch"
-                  value={selectedFranchiseId}
-                  onChange={(e) => setSelectedFranchiseId(e.target.value)}
-                >
-                  <option value="all">All Branches</option>
-                  {franchises?.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </Select>
+                {user?.franchiseId ? (
+                  <Select
+                    label="Target Branch"
+                    value={selectedFranchiseId}
+                    disabled
+                  >
+                    <option value={selectedFranchiseId}>{activeFranchiseName}</option>
+                  </Select>
+                ) : (
+                  <Select
+                    label="Target Branch"
+                    value={selectedFranchiseId}
+                    onChange={(e) => handleFranchiseChange(e.target.value)}
+                  >
+                    <option value="all">All Branches</option>
+                    {franchises?.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
               </div>
             </div>
 
@@ -2090,6 +2187,7 @@ export const ExpenseManagementPage: React.FC = () => {
         }}
         academyId={activeAcademyId}
         franchiseId={selectedFranchiseId !== "all" ? selectedFranchiseId : undefined}
+        franchises={user?.franchiseId ? undefined : franchises}
         preselectedStockItem={restockItem}
         existingStocks={stocksData?.items || []}
       />
@@ -2099,6 +2197,7 @@ export const ExpenseManagementPage: React.FC = () => {
         onClose={() => setIsAddMiscOpen(false)}
         academyId={activeAcademyId}
         franchiseId={selectedFranchiseId !== "all" ? selectedFranchiseId : undefined}
+        franchises={user?.franchiseId ? undefined : franchises}
       />
 
       <AddStockItemModal
@@ -2106,6 +2205,7 @@ export const ExpenseManagementPage: React.FC = () => {
         onClose={() => setIsAddStockOpen(false)}
         academyId={activeAcademyId}
         franchiseId={selectedFranchiseId !== "all" ? selectedFranchiseId : undefined}
+        franchises={user?.franchiseId ? undefined : franchises}
       />
 
       <IssueStockModal
@@ -2131,6 +2231,7 @@ export const ExpenseManagementPage: React.FC = () => {
         onClose={() => setIsRecordIncomeOpen(false)}
         academyId={activeAcademyId}
         franchiseId={selectedFranchiseId !== "all" ? selectedFranchiseId : undefined}
+        franchises={user?.franchiseId ? undefined : franchises}
       />
 
       <PrintReportModal
