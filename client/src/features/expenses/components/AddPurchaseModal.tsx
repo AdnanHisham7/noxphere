@@ -11,6 +11,7 @@ interface AddPurchaseModalProps {
   onClose: () => void;
   academyId: string;
   franchiseId?: string;
+  franchises?: { id: string; name: string }[];
   preselectedStockItem?: StockItem | null;
   existingStocks?: StockItem[];
 }
@@ -42,12 +43,14 @@ export const AddPurchaseModal: React.FC<AddPurchaseModalProps> = ({
   onClose,
   academyId,
   franchiseId,
+  franchises,
   preselectedStockItem,
   existingStocks = [],
 }) => {
   const { format: formatMoney, currencySymbol } = useCurrency();
   const [createExpense, { isLoading }] = useCreateExpenseMutation();
 
+  const [targetFranchiseId, setTargetFranchiseId] = useState<string>(franchiseId || "");
   const [selectedStockId, setSelectedStockId] = useState<string>("");
   const [itemName, setItemName] = useState<string>("");
   const [category, setCategory] = useState<string>("Equipment");
@@ -60,6 +63,11 @@ export const AddPurchaseModal: React.FC<AddPurchaseModalProps> = ({
   const [notes, setNotes] = useState<string>("");
   const [verifyImmediately, setVerifyImmediately] = useState<boolean>(true);
 
+  const extractFranchiseId = (f?: StockItem["franchiseId"] | string | null) => {
+    if (!f) return "";
+    return typeof f === "object" ? f._id || "" : f;
+  };
+
   useEffect(() => {
     if (preselectedStockItem) {
       setSelectedStockId(preselectedStockItem.id || preselectedStockItem._id || "");
@@ -67,14 +75,19 @@ export const AddPurchaseModal: React.FC<AddPurchaseModalProps> = ({
       setCategory(preselectedStockItem.category || "Equipment");
       setUnit(preselectedStockItem.unit || "units");
       setUnitPrice(preselectedStockItem.unitPrice || 0);
+      setTargetFranchiseId(
+        (franchiseId && franchiseId !== "all" ? franchiseId : "") ||
+          extractFranchiseId(preselectedStockItem.franchiseId)
+      );
     } else {
       setSelectedStockId("");
       setItemName("");
       setCategory("Equipment");
       setUnit("units");
       setUnitPrice(0);
+      setTargetFranchiseId(franchiseId && franchiseId !== "all" ? franchiseId : "");
     }
-  }, [preselectedStockItem, isOpen]);
+  }, [preselectedStockItem, franchiseId, isOpen]);
 
   const handleStockSelect = (stockId: string) => {
     setSelectedStockId(stockId);
@@ -85,6 +98,10 @@ export const AddPurchaseModal: React.FC<AddPurchaseModalProps> = ({
       setCategory(found.category);
       setUnit(found.unit);
       setUnitPrice(found.unitPrice || 0);
+      if (!franchiseId || franchiseId === "all") {
+        const stockFranchiseId = extractFranchiseId(found.franchiseId);
+        if (stockFranchiseId) setTargetFranchiseId(stockFranchiseId);
+      }
     }
   };
 
@@ -105,10 +122,17 @@ export const AddPurchaseModal: React.FC<AddPurchaseModalProps> = ({
       return;
     }
 
+    const resolvedFranchiseId =
+      franchiseId && franchiseId !== "all"
+        ? franchiseId
+        : targetFranchiseId && targetFranchiseId !== "all"
+        ? targetFranchiseId
+        : undefined;
+
     try {
       await createExpense({
         academyId,
-        franchiseId: franchiseId && franchiseId !== "all" ? franchiseId : undefined,
+        franchiseId: resolvedFranchiseId,
         type: "purchase",
         itemName: itemName.trim(),
         category,
@@ -159,6 +183,23 @@ export const AddPurchaseModal: React.FC<AddPurchaseModalProps> = ({
               {existingStocks.map((s) => (
                 <option key={s.id || s._id} value={s.id || s._id}>
                   {s.name} (Current Stock: {s.quantity} {s.unit})
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+
+        {(!franchiseId || franchiseId === "all") && franchises && franchises.length > 0 && (
+          <div>
+            <Select
+              label="Branch (Optional)"
+              value={targetFranchiseId}
+              onChange={(e) => setTargetFranchiseId(e.target.value)}
+            >
+              <option value="">Academy-wide (All Branches)</option>
+              {franchises.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
                 </option>
               ))}
             </Select>

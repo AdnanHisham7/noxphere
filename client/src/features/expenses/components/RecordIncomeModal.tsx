@@ -1,5 +1,5 @@
 // src/features/expenses/components/RecordIncomeModal.tsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Modal, Button, Input, Select } from "../../../components/ui";
 import { useCreateIncomeMutation } from "../../../store/api/expenseApi";
 import { useCurrency } from "../../../hooks/useCurrency";
@@ -11,6 +11,7 @@ interface RecordIncomeModalProps {
   onClose: () => void;
   academyId: string;
   franchiseId?: string;
+  franchises?: { id: string; name: string }[];
 }
 
 const INCOME_CATEGORIES = [
@@ -30,10 +31,12 @@ export const RecordIncomeModal: React.FC<RecordIncomeModalProps> = ({
   onClose,
   academyId,
   franchiseId,
+  franchises,
 }) => {
   const { currencySymbol } = useCurrency();
   const [createIncome, { isLoading }] = useCreateIncomeMutation();
 
+  const [targetFranchiseId, setTargetFranchiseId] = useState<string>(franchiseId || "");
   const [source, setSource] = useState<string>("");
   const [category, setCategory] = useState<string>("Sponsorship & Brand Partner");
   const [amount, setAmount] = useState<number>(0);
@@ -42,6 +45,10 @@ export const RecordIncomeModal: React.FC<RecordIncomeModalProps> = ({
   const [payerName, setPayerName] = useState<string>("");
   const [referenceNumber, setReferenceNumber] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
+
+  useEffect(() => {
+    setTargetFranchiseId(franchiseId && franchiseId !== "all" ? franchiseId : "");
+  }, [franchiseId, isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,10 +61,17 @@ export const RecordIncomeModal: React.FC<RecordIncomeModalProps> = ({
       return;
     }
 
+    const resolvedFranchiseId =
+      franchiseId && franchiseId !== "all"
+        ? franchiseId
+        : targetFranchiseId && targetFranchiseId !== "all"
+        ? targetFranchiseId
+        : undefined;
+
     try {
       await createIncome({
         academyId,
-        franchiseId: franchiseId && franchiseId !== "all" ? franchiseId : undefined,
+        franchiseId: resolvedFranchiseId,
         source: source.trim(),
         category,
         amount: Number(amount),
@@ -102,6 +116,23 @@ export const RecordIncomeModal: React.FC<RecordIncomeModalProps> = ({
             required
           />
         </div>
+
+        {(!franchiseId || franchiseId === "all") && franchises && franchises.length > 0 && (
+          <div>
+            <Select
+              label="Branch (Optional)"
+              value={targetFranchiseId}
+              onChange={(e) => setTargetFranchiseId(e.target.value)}
+            >
+              <option value="">Academy-wide (All Branches)</option>
+              {franchises.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

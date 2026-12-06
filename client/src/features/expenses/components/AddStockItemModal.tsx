@@ -1,5 +1,5 @@
 // src/features/expenses/components/AddStockItemModal.tsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Modal, Button, Input, Select } from "../../../components/ui";
 import { useCreateStockMutation } from "../../../store/api/expenseApi";
 import { useCurrency } from "../../../hooks/useCurrency";
@@ -10,6 +10,7 @@ interface AddStockItemModalProps {
   onClose: () => void;
   academyId: string;
   franchiseId?: string;
+  franchises?: { id: string; name: string }[];
 }
 
 const STOCK_CATEGORIES = [
@@ -29,10 +30,12 @@ export const AddStockItemModal: React.FC<AddStockItemModalProps> = ({
   onClose,
   academyId,
   franchiseId,
+  franchises,
 }) => {
   const { currencySymbol } = useCurrency();
   const [createStock, { isLoading }] = useCreateStockMutation();
 
+  const [targetFranchiseId, setTargetFranchiseId] = useState<string>(franchiseId || "");
   const [name, setName] = useState<string>("");
   const [sku, setSku] = useState<string>("");
   const [category, setCategory] = useState<string>("Equipment");
@@ -43,6 +46,10 @@ export const AddStockItemModal: React.FC<AddStockItemModalProps> = ({
   const [location, setLocation] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
 
+  useEffect(() => {
+    setTargetFranchiseId(franchiseId && franchiseId !== "all" ? franchiseId : "");
+  }, [franchiseId, isOpen]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
@@ -50,10 +57,17 @@ export const AddStockItemModal: React.FC<AddStockItemModalProps> = ({
       return;
     }
 
+    const resolvedFranchiseId =
+      franchiseId && franchiseId !== "all"
+        ? franchiseId
+        : targetFranchiseId && targetFranchiseId !== "all"
+        ? targetFranchiseId
+        : undefined;
+
     try {
       await createStock({
         academyId,
-        franchiseId: franchiseId && franchiseId !== "all" ? franchiseId : undefined,
+        franchiseId: resolvedFranchiseId,
         name: name.trim(),
         sku: sku.trim() || undefined,
         category,
@@ -91,6 +105,23 @@ export const AddStockItemModal: React.FC<AddStockItemModalProps> = ({
             required
           />
         </div>
+
+        {(!franchiseId || franchiseId === "all") && franchises && franchises.length > 0 && (
+          <div>
+            <Select
+              label="Branch (Optional)"
+              value={targetFranchiseId}
+              onChange={(e) => setTargetFranchiseId(e.target.value)}
+            >
+              <option value="">Academy-wide (All Branches)</option>
+              {franchises.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
