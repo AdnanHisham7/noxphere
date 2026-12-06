@@ -106,6 +106,33 @@ export const AcademyRegistrationPage: React.FC = () => {
   const [dpdpConsent, setDpdpConsent] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
 
+  const handleRegisterAnotherChild = () => {
+    setHasExistingProfile(false);
+    setVerifiedStudent(null);
+    setOtpPhone("");
+    setOtpEmail("");
+    setOtpCode("");
+    setOtpSent(false);
+    setStudentDetails({
+      firstName: "",
+      lastName: "",
+      dateOfBirth: "",
+      gender: "male",
+      nationality: "",
+      ageGroup: "U-15",
+      position: "Midfielder",
+      jerseyNumber: "",
+      jerseySize: "M",
+      photo: "",
+      emergencyContactName: "",
+      emergencyContactPhone: "",
+      medicalNotes: "",
+    });
+    setDpdpConsent(false);
+    setStep(1);
+    setSubmittedSuccess(false);
+  };
+
   const validateStep1 = () => {
     if (!selectedFranchiseId && academyInfo?.franchises?.length) {
       toast.error("Please select a preferred training branch");
@@ -463,9 +490,10 @@ export const AcademyRegistrationPage: React.FC = () => {
                   category, and squad placement.
                 </li>
                 <li>
-                  Upon approval, a confirmation alert and portal login
-                  credentials will be dispatched to{" "}
-                  <strong>{guardianDetails.email}</strong>.
+                  Upon approval, a confirmation alert will be sent to{" "}
+                  <strong>{guardianDetails.email}</strong> (with portal login
+                  credentials if new, or linking this child to your existing
+                  Guardian Portal account).
                 </li>
                 <li>
                   If you linked an existing player profile, your previous match
@@ -475,8 +503,15 @@ export const AcademyRegistrationPage: React.FC = () => {
               </ul>
             </div>
 
-            <div className="pt-4 flex items-center justify-center gap-3">
-              <Link to="/" className="btn-primary">
+            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleRegisterAnotherChild}
+                className="btn-secondary w-full sm:w-auto"
+              >
+                Register Another Child
+              </button>
+              <Link to="/" className="btn-primary w-full sm:w-auto">
                 Return to Home <ArrowRight size={15} />
               </Link>
             </div>
@@ -934,6 +969,9 @@ export const AcademyRegistrationPage: React.FC = () => {
                           placeholder="guardian@example.com"
                           className="input"
                         />
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Already registered another child? Use the same email &amp; phone to link this child to your existing Guardian Portal account.
+                        </p>
                       </div>
                       <div>
                         <label className="label">Phone / WhatsApp Number *</label>

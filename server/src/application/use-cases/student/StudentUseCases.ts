@@ -41,6 +41,11 @@ import {
   getPhoneMatchVariants,
 } from "../../../shared/utils/phone";
 import { calculateAgeCategory } from "../../../shared/utils/ageCategory";
+import {
+  escapeRegex,
+  resolveGuardianContact,
+  createOrRestoreGuardianUser,
+} from "../../../shared/utils/guardianAccount";
 
 export class StudentUseCases {
   constructor(
@@ -126,49 +131,15 @@ export class StudentUseCases {
     const loginEmail = (dto.guardian?.email || dto.email).trim().toLowerCase();
     const cleanPhone = normalizePhone(dto.guardian?.phone || "");
 
-    // Check if an account already exists with this guardian email and/or phone
-    const [existingUserByEmail, existingUserByPhone] = await Promise.all([
-      UserModel.findOne({ email: loginEmail }),
-      cleanPhone
-        ? UserModel.findOne({
-            phone: { $in: getPhoneMatchVariants(cleanPhone) },
-          })
-        : null,
-    ]);
-
-    if (
-      existingUserByEmail &&
-      existingUserByPhone &&
-      existingUserByEmail._id.toString() !== existingUserByPhone._id.toString()
-    ) {
-      throw new ConflictError(
-        "This guardian email and phone number belong to two different registered accounts. Please use matching contact details.",
-      );
+    const resolution = await resolveGuardianContact({
+      email: loginEmail,
+      phone: dto.guardian?.phone,
+    });
+    if (resolution.conflict) {
+      throw new ConflictError(resolution.conflict.message);
     }
 
-    if (existingUserByEmail && existingUserByEmail.role !== "guardian") {
-      throw new ConflictError(
-        "An account with this email already exists. Please use a different email.",
-      );
-    }
-
-    if (existingUserByPhone && existingUserByPhone.role !== "guardian") {
-      throw new ConflictError(
-        "An account with this phone number already exists. Please use a different phone number.",
-      );
-    }
-
-    if (
-      existingUserByPhone &&
-      !existingUserByEmail &&
-      existingUserByPhone.email.toLowerCase() !== loginEmail
-    ) {
-      throw new ConflictError(
-        "An account with this phone number is already registered under a different email address.",
-      );
-    }
-
-    const existingUser = existingUserByEmail || existingUserByPhone;
+    const existingUser = resolution.existingGuardian;
 
     let guardianUser: any;
     let isNewGuardian = false;
@@ -181,8 +152,8 @@ export class StudentUseCases {
       // Check if this student is already registered under this guardian
       const duplicateStudent = await StudentModel.findOne({
         guardianIds: existingUser._id,
-        firstName: new RegExp(`^${dto.firstName.trim()}$`, "i"),
-        lastName: new RegExp(`^${dto.lastName.trim()}$`, "i"),
+        firstName: new RegExp(`^${escapeRegex(dto.firstName.trim())}$`, "i"),
+        lastName: new RegExp(`^${escapeRegex(dto.lastName.trim())}$`, "i"),
         deletedAt: { $exists: false },
       });
       if (duplicateStudent) {
@@ -207,8 +178,8 @@ export class StudentUseCases {
             ? [{ "guardian.phone": { $in: getPhoneMatchVariants(cleanPhone) } }]
             : []),
         ],
-        firstName: new RegExp(`^${dto.firstName.trim()}$`, "i"),
-        lastName: new RegExp(`^${dto.lastName.trim()}$`, "i"),
+        firstName: new RegExp(`^${escapeRegex(dto.firstName.trim())}$`, "i"),
+        lastName: new RegExp(`^${escapeRegex(dto.lastName.trim())}$`, "i"),
         deletedAt: { $exists: false },
       });
       if (existingStudent) {
@@ -220,21 +191,15 @@ export class StudentUseCases {
       tempPassword = Math.random().toString(36).slice(-8) + "!1Aa";
       const passwordHash = await bcrypt.hash(tempPassword, 12);
 
-      const createdUser = await this.userRepo.create({
+      guardianUser = await createOrRestoreGuardianUser({
         email: loginEmail,
         passwordHash,
-        role: "guardian",
         firstName: guardianFirstName,
         lastName: guardianLastName,
         phone: cleanPhone || undefined,
-        isActive: true,
-        isEmailVerified: true,
-        permissions: defaultPermissions["guardian" as UserRole],
-        fcmTokens: [],
         franchiseId: dto.franchiseId,
         academyId: franchise.academyId.toString(),
       });
-      guardianUser = createdUser;
       isNewGuardian = true;
     }
 
@@ -984,14 +949,22 @@ export class StudentUseCases {
     const rawPhone = (dto.phone || dto.guardianPhone || "").trim();
     const cleanPhone = rawPhone ? normalizePhone(rawPhone) : "";
 
-    const [existingEmailUser, existingPhoneUser] = await Promise.all([
+    const [existingEmailUser, existingPhoneUsers] = await Promise.all([
       UserModel.findOne({ email: cleanEmail }),
       cleanPhone
-        ? UserModel.findOne({
+        ? UserModel.find({
             phone: { $in: getPhoneMatchVariants(cleanPhone) },
           })
-        : null,
+        : Promise.resolve([]),
     ]);
+
+    const existingPhoneUser =
+      (existingEmailUser &&
+        existingPhoneUsers.find(
+          (u) => u._id.toString() === existingEmailUser._id.toString(),
+        )) ||
+      existingPhoneUsers[0] ||
+      null;
 
     if (
       existingEmailUser &&

@@ -29,6 +29,11 @@ import {
 import { ConsentRecordModel } from "../../../infrastructure/database/models/ConsentRecord.model";
 import { CONSENT_NOTICE } from "../consent/ConsentUseCases";
 import { calculateAgeCategory } from "../../../shared/utils/ageCategory";
+import {
+  escapeRegex,
+  resolveGuardianContact,
+  createOrRestoreGuardianUser,
+} from "../../../shared/utils/guardianAccount";
 
 export interface SubmitRegistrationDto {
   academyId: string;
@@ -263,53 +268,15 @@ export class RegistrationUseCases {
         dto.guardianDetails.phone.trim(),
       );
 
-      // Check if an account already exists with this guardian email and/or phone
-      const [existingUserByEmail, existingUserByPhone] = await Promise.all([
-        UserModel.findOne({ email: cleanGuardianEmail }),
-        cleanGuardianPhone
-          ? UserModel.findOne({
-              phone: { $in: getPhoneMatchVariants(cleanGuardianPhone) },
-            })
-          : null,
-      ]);
-
-      // 1. Conflict if email and phone belong to two DIFFERENT registered users
-      if (
-        existingUserByEmail &&
-        existingUserByPhone &&
-        existingUserByEmail._id.toString() !== existingUserByPhone._id.toString()
-      ) {
-        throw new ConflictError(
-          "This guardian email and phone number belong to two different registered accounts. Please use matching contact details.",
-        );
+      const resolution = await resolveGuardianContact({
+        email: cleanGuardianEmail,
+        phone: dto.guardianDetails.phone,
+      });
+      if (resolution.conflict) {
+        throw new ConflictError(resolution.conflict.message);
       }
 
-      // 2. Conflict if email is taken by a non-guardian
-      if (existingUserByEmail && existingUserByEmail.role !== "guardian") {
-        throw new ConflictError(
-          "An account with this email already exists. Please use a different email or contact your academy administrator.",
-        );
-      }
-
-      // 3. Conflict if phone is taken by a non-guardian
-      if (existingUserByPhone && existingUserByPhone.role !== "guardian") {
-        throw new ConflictError(
-          "An account with this phone number already exists. Please use a different phone number or contact your academy administrator.",
-        );
-      }
-
-      // 4. Conflict if phone is already registered to a guardian under a different email
-      if (
-        existingUserByPhone &&
-        !existingUserByEmail &&
-        existingUserByPhone.email.toLowerCase() !== cleanGuardianEmail
-      ) {
-        throw new ConflictError(
-          "An account with this phone number is already registered under a different email address. Please use your registered email address.",
-        );
-      }
-
-      const existingUser = existingUserByEmail || existingUserByPhone;
+      const existingUser = resolution.existingGuardian;
 
       if (existingUser) {
         // The user is an existing guardian! Check if THIS player is already registered under this guardian
@@ -328,10 +295,13 @@ export class RegistrationUseCases {
               : []),
           ],
           firstName: new RegExp(
-            `^${dto.studentDetails.firstName.trim()}$`,
+            `^${escapeRegex(dto.studentDetails.firstName.trim())}$`,
             "i",
           ),
-          lastName: new RegExp(`^${dto.studentDetails.lastName.trim()}$`, "i"),
+          lastName: new RegExp(
+            `^${escapeRegex(dto.studentDetails.lastName.trim())}$`,
+            "i",
+          ),
           deletedAt: { $exists: false },
         });
         if (existingStudent) {
@@ -356,11 +326,11 @@ export class RegistrationUseCases {
               : []),
           ],
           "studentDetails.firstName": new RegExp(
-            `^${dto.studentDetails.firstName.trim()}$`,
+            `^${escapeRegex(dto.studentDetails.firstName.trim())}$`,
             "i",
           ),
           "studentDetails.lastName": new RegExp(
-            `^${dto.studentDetails.lastName.trim()}$`,
+            `^${escapeRegex(dto.studentDetails.lastName.trim())}$`,
             "i",
           ),
           status: "pending",
@@ -387,10 +357,13 @@ export class RegistrationUseCases {
               : []),
           ],
           firstName: new RegExp(
-            `^${dto.studentDetails.firstName.trim()}$`,
+            `^${escapeRegex(dto.studentDetails.firstName.trim())}$`,
             "i",
           ),
-          lastName: new RegExp(`^${dto.studentDetails.lastName.trim()}$`, "i"),
+          lastName: new RegExp(
+            `^${escapeRegex(dto.studentDetails.lastName.trim())}$`,
+            "i",
+          ),
           deletedAt: { $exists: false },
         });
         if (existingStudent) {
@@ -415,11 +388,11 @@ export class RegistrationUseCases {
               : []),
           ],
           "studentDetails.firstName": new RegExp(
-            `^${dto.studentDetails.firstName.trim()}$`,
+            `^${escapeRegex(dto.studentDetails.firstName.trim())}$`,
             "i",
           ),
           "studentDetails.lastName": new RegExp(
-            `^${dto.studentDetails.lastName.trim()}$`,
+            `^${escapeRegex(dto.studentDetails.lastName.trim())}$`,
             "i",
           ),
           status: "pending",
@@ -691,7 +664,7 @@ export class RegistrationUseCases {
             .medicalInfo as any;
       }
 
-      // Update guardian info
+      // Resolve/link guardian account without overwriting the student's own login email
       const guardianEmail = (
         approvalDto.guardianDetails?.email || request.guardianDetails.email
       )
@@ -700,9 +673,59 @@ export class RegistrationUseCases {
       const guardianName = (
         approvalDto.guardianDetails?.name || request.guardianDetails.name
       ).trim();
-      const guardianPhone = (
+      const rawGuardianPhone = (
         approvalDto.guardianDetails?.phone || request.guardianDetails.phone
       ).trim();
+      const guardianPhone = normalizePhone(rawGuardianPhone) || rawGuardianPhone;
+
+      const resolution = await resolveGuardianContact({
+        email: guardianEmail,
+        phone: rawGuardianPhone,
+      });
+      if (resolution.conflict) {
+        throw new ConflictError(resolution.conflict.message);
+      }
+
+      let guardianUser: any = null;
+      let isNewGuardianUser = false;
+      let tempPassword = "";
+
+      if (resolution.existingGuardian) {
+        guardianUser = resolution.existingGuardian;
+        if (!guardianUser.phone && guardianPhone) {
+          guardianUser.phone = guardianPhone;
+          await guardianUser.save();
+        }
+      } else {
+        const guardianParts = guardianName.split(" ");
+        const gFirstName = guardianParts[0] || "Guardian";
+        const gLastName = guardianParts.slice(1).join(" ") || "-";
+        tempPassword = Math.random().toString(36).slice(-8) + "!1Aa";
+        const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+        guardianUser = await createOrRestoreGuardianUser({
+          email: guardianEmail,
+          passwordHash,
+          firstName: gFirstName,
+          lastName: gLastName,
+          phone: guardianPhone,
+          franchiseId: targetFranchiseId,
+          academyId: franchise.academyId.toString(),
+        });
+        isNewGuardianUser = true;
+      }
+
+      if (guardianUser) {
+        const existingGuardianIds = (existingStudent.guardianIds || [])
+          .map((g: any) => g.toString())
+          .filter((id: string) => id !== existingStudent.userId?.toString());
+        if (!existingGuardianIds.includes(guardianUser._id.toString())) {
+          existingGuardianIds.push(guardianUser._id.toString());
+        }
+        existingStudent.guardianIds = existingGuardianIds.map(
+          (id: string) => new mongoose.Types.ObjectId(id),
+        );
+      }
 
       existingStudent.guardian = {
         name: guardianName,
@@ -716,22 +739,43 @@ export class RegistrationUseCases {
       await existingStudent.save();
       enrolledStudentDoc = existingStudent;
 
-      // Update user login credential email to guardian email as requested
+      // Update student's own User doc with academy & franchise context (preserving student login email)
       const user = await UserModel.findById(existingStudent.userId);
       if (user) {
-        // Check if guardian email belongs to another existing user
-        const existingWithEmail = await UserModel.findOne({
-          email: guardianEmail,
-          _id: { $ne: user._id },
-        });
-
-        if (!existingWithEmail) {
-          user.email = guardianEmail;
+        if (guardianPhone && !user.phone) {
+          user.phone = guardianPhone;
         }
-        user.phone = guardianPhone;
         user.franchiseId = targetFranchiseId;
         user.academyId = franchise.academyId.toString();
         await user.save();
+      }
+
+      if (isNewGuardianUser && tempPassword) {
+        notificationService
+          .sendAccountCredentialsEmail({
+            to: guardianEmail,
+            recipientName: guardianName,
+            role: "guardian",
+            password: tempPassword,
+            loginUrl: `${config.clientUrl}/login`,
+            studentName: `${enrolledStudentDoc.firstName} ${enrolledStudentDoc.lastName}`,
+            academyName: franchise.name,
+          })
+          .catch((mailErr) => {
+            console.error("[approveRequest] Failed to send credentials email:", mailErr);
+          });
+      } else if (!isNewGuardianUser && guardianUser) {
+        notificationService
+          .sendStudentLinkedEmail({
+            to: guardianEmail,
+            guardianName: guardianName || `${guardianUser.firstName} ${guardianUser.lastName}`,
+            studentName: `${enrolledStudentDoc.firstName} ${enrolledStudentDoc.lastName}`,
+            academyName: franchise.name,
+            loginUrl: `${config.clientUrl}/login`,
+          })
+          .catch((mailErr) => {
+            console.error("[approveRequest] Failed to send student linked email:", mailErr);
+          });
       }
     } else {
       // ── Creating / resolving guardian account under this franchise ──
@@ -749,49 +793,15 @@ export class RegistrationUseCases {
         ).trim(),
       );
 
-      // Check if user already exists with this email and/or phone
-      const [existingUserByEmail, existingUserByPhone] = await Promise.all([
-        UserModel.findOne({ email: guardianEmail }),
-        guardianPhone
-          ? UserModel.findOne({
-              phone: { $in: getPhoneMatchVariants(guardianPhone) },
-            })
-          : null,
-      ]);
-
-      if (
-        existingUserByEmail &&
-        existingUserByPhone &&
-        existingUserByEmail._id.toString() !== existingUserByPhone._id.toString()
-      ) {
-        throw new ConflictError(
-          "The guardian email and phone number belong to two different registered accounts. Cannot enroll player.",
-        );
+      const resolution = await resolveGuardianContact({
+        email: guardianEmail,
+        phone: guardianPhone,
+      });
+      if (resolution.conflict) {
+        throw new ConflictError(resolution.conflict.message);
       }
 
-      if (existingUserByEmail && existingUserByEmail.role !== "guardian") {
-        throw new ConflictError(
-          "A user account with this email already exists. Cannot enroll player.",
-        );
-      }
-
-      if (existingUserByPhone && existingUserByPhone.role !== "guardian") {
-        throw new ConflictError(
-          "A user account with this phone number already exists. Cannot enroll player.",
-        );
-      }
-
-      if (
-        existingUserByPhone &&
-        !existingUserByEmail &&
-        existingUserByPhone.email.toLowerCase() !== guardianEmail
-      ) {
-        throw new ConflictError(
-          "A user account with this phone number is already registered under a different email address. Cannot enroll player.",
-        );
-      }
-
-      const existingUser = existingUserByEmail || existingUserByPhone;
+      const existingUser = resolution.existingGuardian;
 
       let guardianUser: any;
       let isNewGuardianUser = false;
@@ -809,8 +819,8 @@ export class RegistrationUseCases {
         ).trim();
         const existingStudent = await StudentModel.findOne({
           guardianIds: existingUser._id,
-          firstName: new RegExp(`^${studentFirstName}$`, "i"),
-          lastName: new RegExp(`^${studentLastName}$`, "i"),
+          firstName: new RegExp(`^${escapeRegex(studentFirstName)}$`, "i"),
+          lastName: new RegExp(`^${escapeRegex(studentLastName)}$`, "i"),
           deletedAt: { $exists: false },
         });
         if (existingStudent) {
@@ -828,24 +838,18 @@ export class RegistrationUseCases {
         guardianUser = existingUser;
         isNewGuardianUser = false;
       } else {
-
         const guardianParts = guardianName.split(" ");
         const gFirstName = guardianParts[0] || "Guardian";
         const gLastName = guardianParts.slice(1).join(" ") || "-";
 
         tempPassword = Math.random().toString(36).slice(-8) + "!1Aa";
         const passwordHash = await bcrypt.hash(tempPassword, 12);
-        guardianUser = await UserModel.create({
+        guardianUser = await createOrRestoreGuardianUser({
           email: guardianEmail,
           passwordHash,
-          role: "guardian",
           firstName: gFirstName,
           lastName: gLastName,
           phone: guardianPhone,
-          isActive: true,
-          isEmailVerified: true,
-          permissions: defaultPermissions["guardian" as UserRole],
-          fcmTokens: [],
           franchiseId: targetFranchiseId,
           academyId: franchise.academyId.toString(),
         });
