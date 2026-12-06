@@ -14,6 +14,7 @@ import { UserModel } from '../../../infrastructure/database/models/User.model';
 import { PasswordResetOtpModel } from '../../../infrastructure/database/models/PasswordResetOtp.model';
 import { notificationService } from '../../../infrastructure/services/NotificationService';
 import { normalizePhone, getPhoneMatchVariants } from '../../../shared/utils/phone';
+import { resolveGuardianContact } from '../../../shared/utils/guardianAccount';
 
 export interface AuthTokens {
   accessToken: string;
@@ -436,94 +437,78 @@ export class AuthUseCases {
     const cleanPhone = rawPhone ? normalizePhone(rawPhone) : '';
     const purpose = query.purpose || 'guardian';
 
-    const [userByEmail, userByPhone] = await Promise.all([
-      rawEmail ? UserModel.findOne({ email: rawEmail }) : null,
-      cleanPhone
-        ? UserModel.findOne({ phone: { $in: getPhoneMatchVariants(cleanPhone) } })
-        : null,
-    ]);
-
-    if (purpose === 'student') {
-      if (userByEmail && userByPhone && userByEmail._id.toString() !== userByPhone._id.toString()) {
+    if (purpose === 'guardian') {
+      const resolution = await resolveGuardianContact({
+        email: rawEmail,
+        phone: rawPhone,
+      });
+      if (resolution.conflict) {
         return {
           available: false,
-          field: 'both',
-          message: 'This email and phone number belong to two different registered accounts.',
+          field: resolution.conflict.field,
+          message: resolution.conflict.message,
         };
       }
+      return { available: true };
+    }
 
-      if (userByEmail) {
-        if (userByEmail.role === 'student') {
-          const hasStudentProfile = await StudentModel.findOne({ userId: userByEmail._id });
-          if (hasStudentProfile) {
-            return {
-              available: false,
-              field: 'email',
-              message: 'An account with this email already exists. Please log in.',
-            };
-          }
-        } else {
+    const [userByEmail, usersByPhone] = await Promise.all([
+      rawEmail ? UserModel.findOne({ email: rawEmail }) : null,
+      cleanPhone
+        ? UserModel.find({ phone: { $in: getPhoneMatchVariants(cleanPhone) } })
+        : Promise.resolve([]),
+    ]);
+
+    const userByPhone =
+      (userByEmail &&
+        usersByPhone.find((u) => u._id.toString() === userByEmail._id.toString())) ||
+      usersByPhone[0] ||
+      null;
+
+    if (userByEmail && userByPhone && userByEmail._id.toString() !== userByPhone._id.toString()) {
+      return {
+        available: false,
+        field: 'both',
+        message: 'This email and phone number belong to two different registered accounts.',
+      };
+    }
+
+    if (userByEmail) {
+      if (userByEmail.role === 'student') {
+        const hasStudentProfile = await StudentModel.findOne({ userId: userByEmail._id });
+        if (hasStudentProfile) {
           return {
             available: false,
             field: 'email',
             message: 'An account with this email already exists. Please log in.',
           };
         }
+      } else {
+        return {
+          available: false,
+          field: 'email',
+          message: 'An account with this email already exists. Please log in.',
+        };
       }
+    }
 
-      if (userByPhone) {
-        if (userByPhone.role === 'student') {
-          const hasStudentProfile = await StudentModel.findOne({ userId: userByPhone._id });
-          if (hasStudentProfile) {
-            return {
-              available: false,
-              field: 'phone',
-              message: 'An account with this phone number already exists. Please log in.',
-            };
-          }
-        } else {
+    if (userByPhone) {
+      if (userByPhone.role === 'student') {
+        const hasStudentProfile = await StudentModel.findOne({ userId: userByPhone._id });
+        if (hasStudentProfile) {
           return {
             available: false,
             field: 'phone',
             message: 'An account with this phone number already exists. Please log in.',
           };
         }
+      } else {
+        return {
+          available: false,
+          field: 'phone',
+          message: 'An account with this phone number already exists. Please log in.',
+        };
       }
-
-      return { available: true };
-    }
-
-    // Default: guardian purpose
-    if (userByEmail && userByPhone && userByEmail._id.toString() !== userByPhone._id.toString()) {
-      return {
-        available: false,
-        field: 'both',
-        message: 'This guardian email and phone number belong to two different registered accounts.',
-      };
-    }
-
-    if (userByEmail && userByEmail.role !== 'guardian') {
-      return {
-        available: false,
-        field: 'email',
-        message: 'An account with this email already exists. Please use a different email.',
-      };
-    }
-
-    if (userByPhone && userByPhone.role !== 'guardian') {
-      return {
-        available: false,
-        field: 'phone',
-        message: 'An account with this phone number already exists. Please use a different phone number.',
-      };
-    }
-
-    if (userByPhone && !userByEmail && rawEmail && userByPhone.email.toLowerCase() !== rawEmail) {
-      return {
-        available: false,
-        field: 'phone',
-        message: 'An account with this phone number is already registered under a different email address.',
-      };
     }
 
     return { available: true };

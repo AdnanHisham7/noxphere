@@ -19,7 +19,11 @@ import {
   ForbiddenError,
   ConflictError,
 } from '../../../shared/errors/AppError';
-import { normalizePhone, getPhoneMatchVariants } from '../../../shared/utils/phone';
+import { normalizePhone } from '../../../shared/utils/phone';
+import {
+  resolveGuardianContact,
+  createOrRestoreGuardianUser,
+} from '../../../shared/utils/guardianAccount';
 
 export interface SendSquadInvitationDto {
   studentId: string;
@@ -388,30 +392,25 @@ export class SquadInvitationUseCases {
       const gPhone = rawPhone ? normalizePhone(rawPhone) : '';
 
       if (gPhone) {
-        const existingPhone = await UserModel.findOne({
-          phone: { $in: getPhoneMatchVariants(gPhone) },
+        const resolution = await resolveGuardianContact({
+          email: cleanGuardianEmail,
+          phone: rawPhone,
         });
-        if (existingPhone) {
-          throw new ConflictError('A user account with this phone number already exists.');
+        if (resolution.conflict) {
+          throw new ConflictError(resolution.conflict.message);
         }
       }
 
       const passwordHash = await bcrypt.hash(dto.guardianPassword, 12);
-      const newGuardian = await UserModel.create({
+      guardianUserToLink = await createOrRestoreGuardianUser({
         email: cleanGuardianEmail,
         passwordHash,
-        role: 'guardian',
         firstName: gFirstName,
         lastName: gLastName,
         phone: gPhone || undefined,
-        isActive: true,
-        isEmailVerified: true,
-        permissions: defaultPermissions['guardian' as UserRole],
-        fcmTokens: [],
         franchiseId: invitation.franchiseId,
         academyId: invitation.academyId,
       });
-      guardianUserToLink = newGuardian;
 
       student.guardian = {
         name: guardianName,

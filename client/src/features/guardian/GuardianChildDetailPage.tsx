@@ -1280,6 +1280,11 @@ const PerformanceTab: React.FC<{ studentId: string }> = ({ studentId }) => {
   const [remarksPage, setRemarksPage] = useState(1);
   const [perfPage, setPerfPage] = useState(1);
 
+  const { majorSkills } = useMemo(
+    () => computeMajorAndSubmetricSkills(performanceRecords ?? []),
+    [performanceRecords],
+  );
+
   const REMARKS_PER_PAGE = 4;
   const PERF_PER_PAGE = 3;
 
@@ -1298,11 +1303,6 @@ const PerformanceTab: React.FC<{ studentId: string }> = ({ studentId }) => {
   const pagedPerformance = (performanceRecords ?? []).slice(
     (perfPage - 1) * PERF_PER_PAGE,
     perfPage * PERF_PER_PAGE,
-  );
-
-  const { majorSkills } = useMemo(
-    () => computeMajorAndSubmetricSkills(performanceRecords ?? []),
-    [performanceRecords],
   );
 
   return (

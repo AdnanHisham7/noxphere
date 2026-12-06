@@ -1680,8 +1680,9 @@ const AddPlayerModal: React.FC<{
                   />
                 </div>
                 <p className="text-[10px] text-slate-500">
-                  A guardian portal login will be automatically generated upon
-                  enrollment.
+                  A guardian portal login will be automatically generated (or
+                  linked to an existing guardian account if this email is
+                  already registered) upon enrollment.
                 </p>
               </div>
             </div>
