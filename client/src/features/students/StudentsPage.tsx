@@ -21,6 +21,7 @@ import {
   AlertTriangle,
   Sparkles,
   PauseCircle,
+  Loader2,
 } from "lucide-react";
 import {
   Button,
@@ -267,26 +268,83 @@ const StudentsPage: React.FC = () => {
   );
   const currentFranchise = franchises?.find((f) => f.id === franchiseId);
 
-  const [search, setSearch] = useState("");
-  const [filterTeam, setFilterTeam] = useState("");
-  const [filterAge, setFilterAge] = useState("");
-  const [filterPlayerStatus, setFilterPlayerStatus] = useState("");
-  const [filterSelectionStatus, setFilterSelectionStatus] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const filterStorageKey = "nox_players_filters";
+  const readStoredFilters = () => {
+    try {
+      const raw = sessionStorage.getItem(filterStorageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed;
+    } catch {
+      return null;
+    }
+  };
+  const initialStored = React.useMemo(() => {
+    const stored = readStoredFilters();
+    if (stored && (stored.franchiseId ?? null) === (franchiseId ?? null)) {
+      return stored;
+    }
+    return null;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [search, setSearch] = useState<string>(initialStored?.search ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialStored?.search ?? "");
+  const [filterTeam, setFilterTeam] = useState<string>(initialStored?.filterTeam ?? "");
+  const [filterAge, setFilterAge] = useState<string>(initialStored?.filterAge ?? "");
+  const [filterPlayerStatus, setFilterPlayerStatus] = useState<string>(initialStored?.filterPlayerStatus ?? "");
+  const [filterSelectionStatus, setFilterSelectionStatus] = useState<string>(initialStored?.filterSelectionStatus ?? "");
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    readStoredFilters()?.viewMode === "list" ? "list" : "grid",
+  );
   const [showPhotoCards, setShowPhotoCards] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const prevFranchiseIdRef = React.useRef(franchiseId);
   useEffect(() => {
     if (prevFranchiseIdRef.current !== franchiseId) {
       prevFranchiseIdRef.current = franchiseId;
       setSearch("");
+      setDebouncedSearch("");
       setFilterTeam("");
       setFilterAge("");
       setFilterPlayerStatus("");
       setFilterSelectionStatus("");
     }
   }, [franchiseId]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        filterStorageKey,
+        JSON.stringify({
+          franchiseId: franchiseId ?? null,
+          search,
+          filterTeam,
+          filterAge,
+          filterPlayerStatus,
+          filterSelectionStatus,
+          viewMode,
+        }),
+      );
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [
+    franchiseId,
+    search,
+    filterTeam,
+    filterAge,
+    filterPlayerStatus,
+    filterSelectionStatus,
+    viewMode,
+  ]);
 
   const { data: teams } = useListTeamsQuery(
     franchiseId ? { franchiseId } : { academyId: academyId ?? "" },
@@ -295,11 +353,11 @@ const StudentsPage: React.FC = () => {
   const teamNameOf = (teamId?: string) =>
     teams?.find((t) => t.id === teamId)?.name ?? "Unassigned";
 
-  const { data, isLoading, isError } = useGetStudentsQuery(
+  const { data, isLoading, isFetching, isError } = useGetStudentsQuery(
     {
       franchiseId: franchiseId || undefined,
       academyId: !franchiseId ? (academyId ?? undefined) : undefined,
-      search: search || undefined,
+      search: debouncedSearch || undefined,
       teamId: filterTeam || undefined,
       ageGroup: filterAge || undefined,
       status: filterPlayerStatus || undefined,
@@ -309,6 +367,7 @@ const StudentsPage: React.FC = () => {
     { skip: !franchiseId && (!canAccessAll || !academyId) },
   );
   const students = data?.items ?? [];
+  const isUpdating = isLoading || isFetching || search !== debouncedSearch;
   const { data: consentStatus } = useGetFranchiseConsentStatusQuery(
     franchiseId ?? "",
     { skip: !franchiseId },
@@ -478,7 +537,7 @@ const StudentsPage: React.FC = () => {
       <PageHeader
         eyebrow="Management"
         title={currentFranchise ? `${currentFranchise.name} Players` : "All Academy Players"}
-        subtitle={isLoading ? "Loading…" : `${data?.total ?? 0} players enrolled${!franchiseId ? " across all branches" : ""}`}
+        subtitle={isUpdating ? "Loading players…" : `${data?.total ?? 0} players enrolled${!franchiseId ? " across all branches" : ""}`}
         actions={
           canManageSquad ? (
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
@@ -834,13 +893,21 @@ const StudentsPage: React.FC = () => {
 
           {/* Results count */}
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">
-              {students.length} player{students.length !== 1 ? "s" : ""} found
-            </p>
+            {isUpdating ? (
+              <p className="inline-flex items-center gap-1.5 text-xs text-volt-600 dark:text-volt-400 font-medium">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Updating players…</span>
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500">
+                {students.length} player{students.length !== 1 ? "s" : ""} found
+              </p>
+            )}
             {(search || filterTeam || filterAge || filterPlayerStatus || filterSelectionStatus) && (
               <button
                 onClick={() => {
                   setSearch("");
+                  setDebouncedSearch("");
                   setFilterTeam("");
                   setFilterAge("");
                   setFilterPlayerStatus("");
@@ -867,22 +934,30 @@ const StudentsPage: React.FC = () => {
             </div>
           )}
 
-          {isLoading && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {isUpdating && viewMode === "grid" && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
               {Array.from({ length: 10 }).map((_, i) => (
                 <Skeleton key={i} className="aspect-[2/3] rounded-3xl" />
               ))}
             </div>
           )}
 
-          {isError && (
+          {isUpdating && viewMode === "list" && (
+            <div className="card overflow-hidden border border-slate-200 dark:border-white/5 bg-white dark:bg-pitch-900 shadow-sm p-4 space-y-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full rounded-xl" />
+              ))}
+            </div>
+          )}
+
+          {!isUpdating && isError && (
             <EmptyState
               title="Couldn't load the squad"
               description="Please try again shortly."
             />
           )}
 
-          {!isLoading && students.length === 0 && (
+          {!isUpdating && !isError && students.length === 0 && (
             <EmptyState
               icon={<SearchX className="h-10 w-10 text-slate-600" />}
               title="No players found"
@@ -904,7 +979,7 @@ const StudentsPage: React.FC = () => {
           )}
 
           {/* Grid view */}
-          {!isLoading && viewMode === "grid" && students.length > 0 && (
+          {!isUpdating && viewMode === "grid" && students.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
               {students.map((student) => (
                 <div
@@ -1010,13 +1085,16 @@ const StudentsPage: React.FC = () => {
           )}
 
           {/* List view */}
-          {!isLoading && viewMode === "list" && students.length > 0 && (
+          {!isUpdating && viewMode === "list" && students.length > 0 && (
             <div className="card overflow-hidden table-responsive border border-slate-200 dark:border-white/5 bg-white dark:bg-pitch-900 shadow-sm">
-              <table className="w-full min-w-[540px]">
+              <table className="w-full min-w-[640px]">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.02]">
                     <th className="text-left px-4 py-3 section-title text-slate-600 dark:text-slate-400">
                       Player
+                    </th>
+                    <th className="text-left px-4 py-3 section-title text-slate-600 dark:text-slate-400">
+                      DOB
                     </th>
                     <th className="text-left px-4 py-3 section-title text-slate-600 dark:text-slate-400 hidden sm:table-cell">
                       Position
@@ -1064,6 +1142,15 @@ const StudentsPage: React.FC = () => {
                             </p>
                           </div>
                         </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        {student.dateOfBirth && !isNaN(new Date(student.dateOfBirth).getTime())
+                          ? new Date(student.dateOfBirth).toLocaleDateString(undefined, {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : "—"}
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400 hidden sm:table-cell">
                         {student.position ?? "—"}
